@@ -1,0 +1,12 @@
+{
+  "name": "sld-preview-studio-integrations",
+  "private": true,
+  "description": "Build the offline three.js bundle used by the assembly workbench",
+  "scripts": {
+    "build:assembly": "esbuild assembly-entry.js --bundle --minify --format=iife --global-name=AssemblyKit --outfile=../sld-preview/vendor/assembly.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.180.0"
+  }
+}

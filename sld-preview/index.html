@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模型文件预览台</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#eef1f6; --panel:#ffffff; --text:#16202e; --muted:#6b7686; --line:#e2e7ef;
+  --accent:#2557d6; --part:#0e9f7a; --assembly:#2f6fed; --drawing:#d97706;
+  --mesh:#7c3aed; --cad:#0e7490; --image:#db2777; --pdf:#dc2626; --other:#64748b;
+  --shadow:0 1px 2px rgba(15,23,42,.05), 0 8px 24px -12px rgba(15,23,42,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  background:var(--bg); color:var(--text); font-size:14px; line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit}
+.hero{
+  background:
+    radial-gradient(900px 220px at 85% -40%, rgba(86,140,255,.45), transparent 60%),
+    radial-gradient(700px 200px at 10% 130%, rgba(20,184,166,.25), transparent 60%),
+    linear-gradient(120deg,#0e1b31 0%, #16294a 55%, #1b3560 100%);
+  color:#fff; padding:22px 0 26px;
+}
+.wrap{max-width:1320px; margin:0 auto; padding:0 22px}
+.hero-inner{display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap}
+.brand{display:flex; align-items:center; gap:12px}
+.brand-mark{
+  width:42px;height:42px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.06));
+  border:1px solid rgba(255,255,255,.22);
+}
+.brand h1{font-size:19px; margin:0; font-weight:650; letter-spacing:.3px}
+.brand p{margin:2px 0 0; font-size:12.5px; color:#b9c7e2}
+.hero-actions{display:flex; gap:8px; align-items:center; padding-top:4px}
+.btn{
+  border:1px solid var(--line); background:#fff; color:var(--text); cursor:pointer;
+  border-radius:9px; padding:7px 13px; font-size:13px; display:inline-flex; align-items:center;
+  gap:6px; transition:all .15s ease; white-space:nowrap; text-decoration:none;
+}
+.btn:hover{border-color:#c6d1e3; box-shadow:0 2px 8px rgba(15,23,42,.08); transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.ghost-dark{background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.22); color:#fff}
+.btn.ghost-dark:hover{background:rgba(255,255,255,.18)}
+.btn.primary{background:linear-gradient(135deg,#2f6fed,#2557d6); border-color:#2557d6; color:#fff}
+.btn.primary:hover{box-shadow:0 6px 16px -6px rgba(37,87,214,.6)}
+.btn.small{padding:6px 11px; font-size:12.5px}
+
+.main{max-width:1320px; margin:0 auto; padding:0 22px 60px}
+.stats{
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px;
+  margin-top:-14px; position:relative; z-index:2;
+}
+.stat{
+  background:var(--panel); border:1px solid var(--line); border-radius:13px; padding:12px 15px;
+  box-shadow:var(--shadow); display:flex; flex-direction:column; gap:2px;
+}
+.stat .k{font-size:11.5px; color:var(--muted); letter-spacing:.4px}
+.stat .v{font-size:20px; font-weight:700; letter-spacing:.2px}
+.stat .v small{font-size:12px; font-weight:500; color:var(--muted); margin-left:3px}
+.stat.part .v{color:var(--part)} .stat.assembly .v{color:var(--assembly)}
+.stat.drawing .v{color:var(--drawing)}
+
+.notice{
+  margin-top:16px; background:#eef7f1; border:1px solid #bfe3cd; color:#25633c;
+  border-radius:11px; padding:10px 14px; font-size:12.5px; display:flex; gap:9px; align-items:flex-start;
+}
+.notice svg{flex:none; margin-top:1px}
+.notice b{color:#174a2b}
+
+.toolbar{
+  margin-top:16px; background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  box-shadow:var(--shadow); padding:13px 14px; display:flex; flex-direction:column; gap:11px;
+}
+.row{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.search{
+  position:relative; flex:1 1 280px; min-width:220px;
+}
+.search input{
+  width:100%; padding:9px 12px 9px 34px; border:1px solid var(--line); border-radius:9px;
+  font-size:13.5px; font-family:inherit; outline:none; background:#fafbfd; color:var(--text);
+}
+.search input:focus{border-color:#9db4ea; background:#fff; box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.search svg{position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#95a1b4}
+select.sort{
+  padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:#fff;
+  font-family:inherit; font-size:13px; color:var(--text); outline:none; cursor:pointer;
+}
+.seg{display:inline-flex; border:1px solid var(--line); border-radius:9px; padding:2px; background:#f6f8fb}
+.seg button{
+  border:0; background:transparent; padding:5px 9px; border-radius:7px; cursor:pointer; color:var(--muted);
+  display:grid; place-items:center;
+}
+.seg button.on{background:#fff; color:var(--text); box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.chips{display:flex; gap:7px; flex-wrap:wrap}
+.chip{
+  border:1px solid var(--line); background:#f8fafc; color:#3a4658; border-radius:999px;
+  padding:5px 11px; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
+  transition:all .12s ease;
+}
+.chip .n{background:#e7ecf4; color:#5b6779; border-radius:999px; padding:0 6px; font-size:11px; line-height:17px}
+.chip:hover{border-color:#c6d1e3}
+.chip.on{border-color:#2f6fed; color:#1d4dc4; background:#edf3ff; font-weight:600}
+.chip.on .n{background:#d7e3ff; color:#1d4dc4}
+.chip .dot{width:7px;height:7px;border-radius:50%}
+.divider{width:1px; height:20px; background:var(--line)}
+
+.summary{display:flex; justify-content:space-between; align-items:center; margin:16px 2px 10px; color:var(--muted); font-size:12.5px}
+.summary b{color:var(--text); font-size:13px}
+
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(228px,1fr)); gap:13px}
+.card{
+  background:var(--panel); border:1px solid var(--line); border-radius:13px; overflow:hidden;
+  cursor:pointer; transition:all .16s ease; box-shadow:0 1px 2px rgba(15,23,42,.04); position:relative;
+}
+.card:hover{transform:translateY(-2px); border-color:#c9d5e8; box-shadow:var(--shadow)}
+.card .thumb{
+  height:136px; position:relative; display:grid; place-items:center; overflow:hidden;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255,255,255,.9), transparent 55%),
+    linear-gradient(160deg,#f4f7fc 0%,#eaeeF6 100%);
+}
+.card .thumb::before{
+  content:""; position:absolute; inset:0; opacity:.55;
+  background-image:linear-gradient(rgba(100,116,139,.08) 1px, transparent 1px),
+                   linear-gradient(90deg, rgba(100,116,139,.08) 1px, transparent 1px);
+  background-size:22px 22px;
+}
+.card .thumb svg.art{position:relative; width:106px; height:106px; filter:drop-shadow(0 6px 10px rgba(15,23,42,.13))}
+.card .thumb img.real{position:relative; max-width:86%; max-height:86%; border-radius:6px; object-fit:contain; box-shadow:0 4px 14px rgba(15,23,42,.15)}
+.card .badge{
+  position:absolute; top:9px; left:9px; font-size:10.5px; font-weight:700; letter-spacing:.4px;
+  padding:2px 7px; border-radius:6px; background:#fff; border:1px solid var(--line); color:#42506a;
+  z-index:2;
+}
+.card .kind-label{
+  position:absolute; top:9px; right:9px; font-size:11px; padding:2px 7px; border-radius:6px;
+  z-index:2; color:#fff; font-weight:600; letter-spacing:.3px;
+}
+.card .enc-badge{
+  position:absolute; left:9px; bottom:9px; font-size:10.5px; font-weight:700; letter-spacing:.3px;
+  padding:2px 7px; border-radius:6px; background:#b45309; color:#fff; z-index:2;
+  box-shadow:0 2px 6px rgba(180,83,9,.25);
+}
+.card .body{padding:11px 12px 12px; border-top:1px solid var(--line)}
+.card .name{
+  font-size:13px; font-weight:600; line-height:1.35; word-break:break-all;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:35px;
+}
+.card .path{font-size:11.5px; color:var(--muted); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.card .meta{display:flex; justify-content:space-between; margin-top:7px; font-size:11.5px; color:#7a8699}
+
+.list{background:var(--panel); border:1px solid var(--line); border-radius:13px; overflow:hidden; box-shadow:var(--shadow)}
+.lrow{display:grid; grid-template-columns:46px minmax(220px,1fr) 150px 92px 130px 120px; gap:10px; align-items:center; padding:8px 14px; border-bottom:1px solid #edf0f6; cursor:pointer}
+.lrow:last-child{border-bottom:0}
+.lrow:hover{background:#f6f9ff}
+.lhead{font-size:11.5px; color:var(--muted); background:#f8fafc; cursor:default; font-weight:600; letter-spacing:.3px}
+.lhead:hover{background:#f8fafc}
+.lrow .lname{font-weight:600; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.lrow .lpath{color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.lrow .licon{width:34px;height:34px}
+.lrow .licon svg{width:34px;height:34px}
+.lrow .ltype{font-size:12px; color:var(--muted)}
+.lrow .lsize{font-size:12px; color:#42506a; font-variant-numeric:tabular-nums}
+.lrow .ldate{font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums}
+
+.empty{text-align:center; padding:70px 20px; color:var(--muted); background:var(--panel); border:1px dashed #cfd7e5; border-radius:14px}
+.empty svg{opacity:.5; margin-bottom:8px}
+
+/* ---------- card thumbnails with embedded preview ---------- */
+.card .thumb .fallback{position:absolute; inset:0; display:grid; place-items:center;}
+.card .thumb .fallback svg.art{position:relative; width:106px; height:106px; filter:drop-shadow(0 6px 10px rgba(15,23,42,.13));}
+.card .thumb img.thumb-real{
+  position:absolute; inset:0; margin:auto; max-width:88%; max-height:86%;
+  object-fit:contain; border-radius:6px; background:#fff;
+  box-shadow:0 4px 14px rgba(15,23,42,.18); z-index:1;
+}
+.card .thumb.has-thumb .fallback{display:none}
+
+/* ---------- modal & preview stage ---------- */
+.modal-back{
+  position:fixed; inset:0; background:rgba(9,16,30,.55); backdrop-filter:blur(3px);
+  display:none; align-items:center; justify-content:center; z-index:50; padding:24px;
+}
+.modal-back.show{display:flex}
+.modal{
+  position:relative;
+  width:min(1240px, 100%); height:min(88vh, 880px); max-height:92vh; overflow:hidden;
+  background:#fff; border-radius:16px;
+  box-shadow:0 30px 80px -20px rgba(0,0,0,.45);
+  display:grid; grid-template-columns:minmax(0,1.6fr) minmax(330px,.85fr);
+  animation:pop .16s ease-out;
+}
+@keyframes pop{from{opacity:0; transform:translateY(8px) scale(.985)} to{opacity:1; transform:none}}
+.modal .preview{
+  position:relative; min-width:0; min-height:0; min-height:0; display:flex; flex-direction:column;
+  padding:0; place-items:stretch; background:linear-gradient(160deg,#f8fafd,#e9eef6);
+}
+.modal .preview::before{display:none}
+.stage-toolbar{
+  flex:none; display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:10px 12px; border-bottom:1px solid rgba(205,216,232,.75);
+  background:rgba(255,255,255,.78); backdrop-filter:blur(6px); z-index:5;
+}
+.stage-toolbar.hide{display:none}
+.stage-tabs{display:flex; gap:6px; flex-wrap:wrap}
+.stab{
+  border:1px solid #d8e0ec; background:#fff; color:#3e4d63; border-radius:8px;
+  padding:5px 11px; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
+  transition:all .12s ease;
+}
+.stab:hover{border-color:#9db4ea; color:#1d4dc4}
+.stab.on{background:#16294a; color:#fff; border-color:#16294a}
+.stage-actions{margin-left:auto; display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.stats-pill{font-size:11.5px; color:#5a6b82; white-space:nowrap; font-variant-numeric:tabular-nums;}
+.abtn{
+  border:1px solid #d8e0ec; background:#fff; color:#3e4d63; border-radius:8px;
+  padding:5px 10px; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;
+  text-decoration:none; transition:all .12s ease; white-space:nowrap;
+}
+.abtn:hover{border-color:#9db4ea; color:#1d4dc4}
+.abtn.on{background:var(--accent); color:#fff; border-color:var(--accent)}
+.abtn.hide, .stats-pill.hide{display:none !important}
+.stage-wrap{position:relative; flex:1; min-height:0; overflow:hidden}
+.viewer-host{position:absolute; inset:0; display:none; background:linear-gradient(160deg,#f8fafd 0%,#e6ecf5 100%);}
+.viewer-host.show{display:block}
+.viewer-host canvas{width:100%; height:100%; display:block; outline:none; cursor:grab}
+.viewer-host canvas:active{cursor:grabbing}
+.simple-stage{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:22px; overflow:auto}
+.simple-stage.hide{display:none}
+.simple-stage .fallback-big{display:flex; flex-direction:column; align-items:center; gap:12px;}
+.simple-stage .fallback-big svg.art{width:170px; height:170px; filter:drop-shadow(0 12px 22px rgba(15,23,42,.2))}
+.simple-stage img.real{max-width:100%; max-height:100%; border-radius:8px; object-fit:contain; box-shadow:0 12px 30px rgba(15,23,42,.2); background:#fff}
+.preview-wrap{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; max-width:100%; max-height:100%;}
+.preview-wrap img.real{max-width:100%; max-height:calc(100vh - 300px); border-radius:8px; border:1px solid #e1e7f0; background:#fff; object-fit:contain; box-shadow:0 10px 26px rgba(15,23,42,.16)}
+.caption{font-size:11.5px; color:#7b8798; text-align:center}
+.sheet-wrap{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; width:100%; height:100%;}
+.sheet-wrap img.sheet-img{max-width:100%; max-height:calc(100% - 28px); object-fit:contain; background:#fff; border-radius:4px; box-shadow:0 8px 26px rgba(15,23,42,.18); border:1px solid #e1e7f0;}
+.stage-overlay{
+  position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+  background:rgba(237,242,249,.74); backdrop-filter:blur(2px); z-index:4; padding:24px;
+}
+.stage-overlay.show{display:flex}
+.stage-overlay .box{
+  max-width:min(660px, 92%); max-height:88%; overflow:auto;
+  background:#fff; border:1px solid #dfe6f0; border-radius:12px; padding:16px 20px;
+  box-shadow:0 16px 40px -16px rgba(15,23,42,.35); text-align:center; color:#42506a;
+  font-size:13px; line-height:1.6; white-space:pre-wrap; word-break:break-word;
+}
+.stage-overlay.error .box{border-color:#f0c9c9; background:#fff8f8; color:#8a2525; text-align:left;}
+.spinner{width:26px; height:26px; border:3px solid #dbe4f1; border-top-color:#2f6fed; border-radius:50%; margin:0 auto 10px; animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.modal .info{position:relative; padding:22px 22px 18px; display:flex; flex-direction:column; gap:12px; min-width:0; overflow-y:auto}
+.modal .info h2{margin:0; font-size:16px; line-height:1.4; word-break:break-all; padding-right:30px}
+.tags{display:flex; gap:6px; flex-wrap:wrap; padding-right:34px}
+.tag{font-size:11px; padding:2px 8px; border-radius:6px; font-weight:600}
+.meta-table{width:100%; border-collapse:collapse; font-size:12.5px}
+.meta-table td{padding:6px 0; border-bottom:1px dashed #e5e9f0; vertical-align:top}
+.meta-table td.k{color:var(--muted); width:86px; white-space:nowrap}
+.meta-table td.v{word-break:break-all; font-weight:500}
+.note{background:#f4f7fc; border:1px solid #dde6f3; border-radius:10px; padding:10px 12px; font-size:12px; color:#46536a}
+.note b{color:#22304a}
+.modal-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:4px}
+.close-x{position:absolute; top:12px; right:12px; width:32px; height:32px; border-radius:50%; border:0; background:#eef2f8; cursor:pointer; display:grid; place-items:center; color:#42506a; z-index:6}
+.close-x:hover{background:#e2e9f3}
+.modal .preview:fullscreen{width:100vw; height:100vh; border-radius:0; background:linear-gradient(160deg,#f8fafd,#e6ecf5);}
+.modal .preview:fullscreen .sheet-wrap img.sheet-img{max-height:calc(100vh - 90px);}
+.modal .preview:fullscreen .preview-wrap img.real{max-height:calc(100vh - 90px);}
+
+/* ---------- directory picker ---------- */
+.brand p.clickable{cursor:pointer}
+.brand p.clickable:hover{color:#fff; text-decoration:underline}
+.picker-back{
+  position:fixed; inset:0; background:rgba(9,16,30,.55); backdrop-filter:blur(3px);
+  display:none; align-items:center; justify-content:center; z-index:70; padding:24px;
+}
+.picker-back.show{display:flex}
+.picker-panel{
+  width:min(840px, 100%); max-height:88vh; background:#fff; border-radius:16px;
+  box-shadow:0 30px 80px -20px rgba(0,0,0,.45); display:flex; flex-direction:column;
+  overflow:hidden; animation:pop .16s ease-out;
+}
+.picker-head{padding:18px 22px 13px; border-bottom:1px solid var(--line); display:flex; align-items:flex-start; gap:12px; background:linear-gradient(180deg,#f8fafd,#fff)}
+.picker-head h2{margin:0; font-size:16px}
+.picker-head p{margin:3px 0 0; font-size:12px; color:var(--muted)}
+.picker-head .close-x{position:static; margin-left:auto; flex:none}
+.picker-body{padding:14px 22px 6px; overflow:auto; display:flex; flex-direction:column; gap:13px; min-height:0}
+.picker-label{font-size:11.5px; color:var(--muted); letter-spacing:.3px; margin-bottom:6px}
+.picker-shortcuts{display:flex; gap:7px; flex-wrap:wrap}
+.picker-nav{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.picker-nav input{
+  flex:1 1 260px; min-width:180px; padding:8px 11px; border:1px solid var(--line); border-radius:9px;
+  font-family:inherit; font-size:13px; color:var(--text); background:#fafbfd; outline:none;
+}
+.picker-nav input:focus{border-color:#9db4ea; background:#fff; box-shadow:0 0 0 3px rgba(47,111,237,.12)}
+.picker-nav .btn:disabled{opacity:.45; cursor:not-allowed; transform:none; box-shadow:none}
+.picker-list{border:1px solid var(--line); border-radius:11px; overflow:auto; min-height:170px; max-height:42vh; background:#fafbfd}
+.picker-row{
+  display:flex; align-items:center; gap:10px; width:100%; border:0; border-bottom:1px solid #edf0f6;
+  background:transparent; padding:9px 13px; text-align:left; cursor:pointer; font-size:13px; color:var(--text);
+}
+.picker-row:last-child{border-bottom:0}
+.picker-row:hover{background:#eef4ff}
+.picker-row:focus-visible{outline:2px solid #9db4ea; outline-offset:-2px}
+.picker-row svg.folder{flex:none; color:#d99a2b}
+.picker-row .pname{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.picker-row .arrow{margin-left:auto; color:#9aa6b8; flex:none}
+.picker-empty{padding:42px 15px; text-align:center; color:var(--muted); font-size:12.5px}
+.picker-msg{font-size:12px; color:#b42318; min-height:17px; padding:2px 22px 3px}
+.picker-foot{
+  padding:12px 22px 16px; border-top:1px solid var(--line); background:#fff;
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.picker-foot .hint{font-size:12px; color:var(--muted); flex:1 1 260px; min-width:180px; line-height:1.55}
+.picker-foot .hint b{color:#22304a; word-break:break-all}
+.picker-foot .btn:disabled{opacity:.5; cursor:not-allowed; transform:none; box-shadow:none}
+
+.toast{
+  position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(10px); opacity:0;
+  background:#14213a; color:#fff; padding:9px 16px; border-radius:999px; font-size:12.5px;
+  transition:all .2s ease; z-index:80; pointer-events:none;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+.fade-in{animation:fade .22s ease-out}
+@keyframes fade{from{opacity:0} to{opacity:1}}
+
+@media (max-width:900px){
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lrow{grid-template-columns:40px minmax(140px,1fr) 90px 90px}
+  .lrow .ldate,.lrow .ltype{display:none}
+  .modal{grid-template-columns:1fr; grid-template-rows:minmax(260px, 52vh) auto; height:auto; max-height:94vh; overflow:auto;}
+  .modal .preview{min-height:260px}
+  .modal .info{overflow:visible}
+  .stats-pill{display:none}
+  .modal-back{padding:12px}
+}
+@media (max-width:560px){
+  .wrap,.main{padding-left:12px; padding-right:12px}
+  .grid{grid-template-columns:1fr}
+  .hero{padding:16px 0 20px}
+  .preview-wrap img.real{max-height:300px}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap hero-inner">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#cfe0ff" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M12 2.8 20.4 7.4v9.2L12 21.2 3.6 16.6V7.4L12 2.8Z"/>
+          <path d="M3.6 7.4 12 12l8.4-4.6M12 12v9.2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>模型文件预览台</h1>
+        <p id="dirLine" class="clickable" title="点击选择要预览的文件夹">正在读取目录…</p>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <a class="btn ghost-dark small" id="assemblyLink" href="/assembly.html" title="打开装配工作台：多选零件、拖动旋转、导出未加密文件">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.8 20.4 7.4v9.2L12 21.2 3.6 16.6V7.4L12 2.8Z"/><path d="M3.6 7.4 12 12l8.4-4.6M12 12v9.2"/></svg>
+        装配工作台
+      </a>
+      <button class="btn ghost-dark small" id="pickDirBtn" title="切换要预览的文件夹">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+        选择目录
+      </button>
+      <button class="btn ghost-dark small" id="refreshBtn" title="重新扫描目录">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+        重新扫描
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+  <section class="stats" id="stats"></section>
+
+  <div class="notice" id="notice">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.2v.2"/></svg>
+    <div id="noticeText"><b>提示：</b>正在读取文件信息…</div>
+  </div>
+
+  <section class="toolbar">
+    <div class="row">
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input id="searchInput" type="search" placeholder="搜索文件名或路径，例如 LPDM、装配、M3x8…" autocomplete="off">
+      </div>
+      <div class="divider"></div>
+      <select class="sort" id="sortSelect" title="排序方式">
+        <option value="name-asc">名称 A → Z</option>
+        <option value="name-desc">名称 Z → A</option>
+        <option value="size-desc">大小 大 → 小</option>
+        <option value="size-asc">大小 小 → 大</option>
+        <option value="time-desc">修改时间 新 → 旧</option>
+        <option value="time-asc">修改时间 旧 → 新</option>
+      </select>
+      <div class="seg" title="切换视图">
+        <button id="viewGrid" class="on" aria-label="卡片视图">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+        </button>
+        <button id="viewList" aria-label="列表视图">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="chips" id="typeChips"></div>
+      <div class="divider"></div>
+      <div class="chips" id="folderChips"></div>
+    </div>
+  </section>
+
+  <div class="summary">
+    <span id="resultLine">—</span>
+    <span id="pathLine"></span>
+  </div>
+
+  <section id="content"></section>
+</main>
+
+<div class="modal-back" id="modalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="preview" id="modalPreview">
+      <div class="stage-toolbar hide" id="stageToolbar">
+        <div class="stage-tabs" id="stageTabs"></div>
+        <div class="stage-actions">
+          <span class="stats-pill" id="viewerStats"></span>
+          <button class="abtn" id="btnFit" title="重新适应视图">适应视图</button>
+          <button class="abtn" id="btnWire" title="切换线框显示">线框</button>
+          <a class="abtn hide" id="btnOpenTab" target="_blank" rel="noopener" title="在新标签页打开矢量图纸">新标签页</a>
+          <button class="abtn" id="btnFull" title="全屏查看">全屏</button>
+        </div>
+      </div>
+      <div class="stage-wrap" id="stageWrap">
+        <div class="viewer-host" id="viewerHost"></div>
+        <div class="simple-stage" id="simpleStage"></div>
+        <div class="stage-overlay" id="stageOverlay"><div class="box" id="stageOverlayBox"></div></div>
+      </div>
+    </div>
+    <div class="info">
+      <button class="close-x" id="closeX" aria-label="关闭">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <div class="tags" id="modalTags"></div>
+      <h2 id="modalName">—</h2>
+      <table class="meta-table">
+        <tbody>
+          <tr><td class="k">类型</td><td class="v" id="modalType">—</td></tr>
+          <tr><td class="k">大小</td><td class="v" id="modalSize">—</td></tr>
+          <tr><td class="k">修改时间</td><td class="v" id="modalTime">—</td></tr>
+          <tr><td class="k">相对路径</td><td class="v" id="modalRel">—</td></tr>
+          <tr><td class="k">完整路径</td><td class="v" id="modalFull">—</td></tr>
+        </tbody>
+        <tbody id="metaExtra"></tbody>
+      </table>
+      <div class="note" id="modalNote"></div>
+      <div class="modal-actions">
+        <button class="btn primary small" id="btnReveal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+          在资源管理器中定位
+        </button>
+        <button class="btn small" id="btnOpen">用本机程序打开</button>
+        <button class="btn small" id="btnCopy">复制路径</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="picker-back" id="pickerBack">
+  <div class="picker-panel" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="picker-head">
+      <div>
+        <h2 id="pickerTitle">选择文件夹</h2>
+        <p>浏览本机文件夹，选中后预览该目录及其子目录中的模型文件</p>
+      </div>
+      <button class="close-x" id="pickerClose" aria-label="关闭">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="picker-body">
+      <div>
+        <div class="picker-label">快捷位置</div>
+        <div class="picker-shortcuts" id="pickerShortcuts"></div>
+      </div>
+      <div>
+        <div class="picker-label">当前路径</div>
+        <div class="picker-nav">
+          <button class="btn small" id="pickerUp" title="上一级目录">↑ 上一级</button>
+          <input id="pickerPath" type="text" placeholder="输入文件夹完整路径，例如 C:\Users\HUAWEI\Desktop\新建文件夹\新版模型3D-最终版" autocomplete="off" spellcheck="false">
+          <button class="btn small" id="pickerGo">转到</button>
+        </div>
+      </div>
+      <div>
+        <div class="picker-label" id="pickerListLabel">子文件夹</div>
+        <div class="picker-list" id="pickerList"></div>
+      </div>
+    </div>
+    <div class="picker-msg" id="pickerMsg"></div>
+    <div class="picker-foot">
+      <div class="hint" id="pickerHint"></div>
+      <button class="btn small" id="pickerCancel">取消</button>
+      <button class="btn primary small" id="pickerChoose" disabled>选择此文件夹</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/vendor/model-viewer.js"></script>
+<script>
+(function(){
+  "use strict";
+  const COLORS = {part:'#0e9f7a', assembly:'#2f6fed', drawing:'#d97706', mesh:'#7c3aed', cad:'#0e7490', image:'#db2777', pdf:'#dc2626', other:'#64748b'};
+  const KIND_LABEL = {part:'零件', assembly:'装配体', drawing:'工程图', mesh:'网格模型', cad:'STEP', image:'图片', pdf:'PDF', other:'其他'};
+  const TYPE_ORDER = ['part','assembly','drawing','mesh','cad','image','pdf','other'];
+
+  const state = {
+    data:null, q:'', folder:'all', type:'all', sort:'name-asc', view:'grid', current:null,
+    modalToken:0, info:null, tabs:[], activeTab:null, model3dState:'idle', wireframe:false,
+    viewer:null, loadMs:0
+  };
+
+  const $ = (id)=>document.getElementById(id);
+  const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function fmtSize(n){
+    if(n==null) return '—';
+    if(n < 1024) return n + ' B';
+    const u = ['KB','MB','GB']; let v = n, i = -1;
+    do { v /= 1024; i++; } while(v >= 1024 && i < u.length-1);
+    return v.toFixed(v < 10 ? 2 : (v < 100 ? 1 : 0)) + ' ' + u[i];
+  }
+  function pad(n){return n<10?'0'+n:''+n}
+  function fmtDate(ts){
+    const d = new Date(ts*1000);
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+  function fmtInt(n){ return (n==null||isNaN(n)) ? '—' : Number(n).toLocaleString('zh-CN'); }
+  function fmtNum(n, d){ if(n==null||isNaN(n)) return '—'; return Number(n).toLocaleString('zh-CN',{maximumFractionDigits:d==null?2:d, minimumFractionDigits:0}); }
+  function fmtDims(a){
+    if(!a || a.length < 3) return '—';
+    return a.map(v=>Number(v).toFixed(2)).join(' × ') + ' mm';
+  }
+  function fmtVolume(v){
+    if(v==null) return '—';
+    return v >= 1000 ? fmtNum(v/1000, 2) + ' cm³' : fmtNum(v, 2) + ' mm³';
+  }
+
+  function svgArt(kind){
+    const c = COLORS[kind] || COLORS.other;
+    const line = `fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"`;
+    if(kind === 'part' || kind === 'cad'){
+      return `<svg class="art" viewBox="0 0 120 120">
+        <path d="M60 12 104 37v48L60 109 16 85V37L60 12Z" fill="${c}14" stroke="${c}" stroke-width="2.6" stroke-linejoin="round"/>
+        <path ${line} d="M16 37l44 25 44-25M60 62v47"/>
+        <path ${line} d="M38 50v14M82 50v14" opacity=".75"/>
+        <circle cx="60" cy="62" r="6" fill="#fff" stroke="${c}" stroke-width="2.2"/>
+      </svg>`;
+    }
+    if(kind === 'assembly'){
+      return `<svg class="art" viewBox="0 0 120 120">
+        <g stroke="${c}" stroke-width="2.4" stroke-linejoin="round">
+          <path d="M24 30 56 12l30 17v34L54 82 24 64V30Z" fill="${c}12"/>
+          <path d="M24 30l32 18 30-18M56 48v34" fill="none"/>
+          <path d="M62 62l32-18 20 11v30l-22 12-30-15V62Z" fill="${c}22" opacity=".95"/>
+          <path d="M62 62l30 17 22-17M92 79v31" fill="none"/>
+        </g>
+        <circle cx="41" cy="42" r="4" fill="#fff" stroke="${c}" stroke-width="2"/>
+        <circle cx="80" cy="82" r="4" fill="#fff" stroke="${c}" stroke-width="2"/>
+      </svg>`;
+    }
+    if(kind === 'drawing'){
+      return `<svg class="art" viewBox="0 0 120 120">
+        <rect x="20" y="14" width="80" height="94" rx="5" fill="${c}0d" stroke="${c}" stroke-width="2.6"/>
+        <rect x="28" y="22" width="64" height="78" rx="2" fill="#fff" stroke="${c}" stroke-width="1.4" opacity=".85"/>
+        <rect x="35" y="30" width="29" height="22" rx="1.5" fill="${c}18" stroke="${c}" stroke-width="1.6"/>
+        <circle cx="76" cy="41" r="10" fill="${c}0d" stroke="${c}" stroke-width="1.6"/>
+        <path d="M35 64h50M35 72h36M35 80h50M35 88h24" stroke="${c}" stroke-width="1.8" stroke-linecap="round" opacity=".65"/>
+        <path d="M45 30v22M35 41h29" stroke="${c}" stroke-width="1" stroke-dasharray="3 3" opacity=".7"/>
+      </svg>`;
+    }
+    if(kind === 'image'){
+      return `<svg class="art" viewBox="0 0 120 120">
+        <rect x="14" y="22" width="92" height="72" rx="8" fill="${c}10" stroke="${c}" stroke-width="2.6"/>
+        <circle cx="42" cy="46" r="8" fill="${c}35" stroke="${c}" stroke-width="1.8"/>
+        <path d="M20 82l24-22 18 16 14-12 26 20" fill="${c}22" stroke="${c}" stroke-width="2.2" stroke-linejoin="round"/>
+      </svg>`;
+    }
+    if(kind === 'mesh'){
+      return `<svg class="art" viewBox="0 0 120 120">
+        <g fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round">
+          <path d="M60 12 104 37v48L60 109 16 85V37L60 12ZM16 37l44 25 44-25M60 62v47M38 24l44 25M82 24 38 74M38 88l44-26"/>
+        </g>
+      </svg>`;
+    }
+    if(kind === 'pdf'){
+      return `<svg class="art" viewBox="0 0 120 120">
+        <path d="M32 10h40l20 20v78a4 4 0 0 1-4 4H32a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z" fill="${c}0d" stroke="${c}" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M72 10v20h20" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="round"/>
+        <text x="60" y="78" text-anchor="middle" font-family="Segoe UI,Arial" font-size="22" font-weight="800" fill="${c}">PDF</text>
+      </svg>`;
+    }
+    return `<svg class="art" viewBox="0 0 120 120">
+      <rect x="22" y="14" width="76" height="92" rx="7" fill="${c}0d" stroke="${c}" stroke-width="2.6"/>
+      <path d="M38 44h44M38 58h44M38 72h30" stroke="${c}" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
+    </svg>`;
+  }
+
+  function isImage(f){ return f.kind === 'image'; }
+  function thumbHtml(f, big){
+    if(isImage(f) && !big){
+      return `<img class="real" src="/api/file?rel=${encodeURIComponent(f.rel)}" alt="" loading="lazy" onerror="this.style.display='none'">`;
+    }
+    if(f.encrypted){
+      return `<div class="fallback">${svgArt(f.kind)}</div>`;
+    }
+    if(!big && ['part','assembly','drawing'].includes(f.kind)){
+      return `<div class="fallback">${svgArt(f.kind)}</div>
+        <img class="thumb-real" loading="lazy" decoding="async" alt=""
+          src="/api/preview?rel=${encodeURIComponent(f.rel)}&v=${f.mtime}"
+          onload="this.closest('.thumb').classList.add('has-thumb')"
+          onerror="this.remove()">`;
+    }
+    return svgArt(f.kind);
+  }
+
+  function currentFiles(){
+    if(!state.data) return [];
+    let arr = state.data.files;
+    if(state.type !== 'all') arr = arr.filter(f=>f.kind === state.type);
+    if(state.folder !== 'all') arr = arr.filter(f=>(f.folderPath || '根目录') === state.folder);
+    const q = state.q.trim().toLowerCase();
+    if(q) arr = arr.filter(f=>(f.name + ' ' + f.rel).toLowerCase().includes(q));
+    arr = arr.slice();
+    const [key, dir] = state.sort.split('-');
+    const sign = dir === 'asc' ? 1 : -1;
+    arr.sort((a,b)=>{
+      if(key === 'name') return sign * a.name.localeCompare(b.name, 'zh-Hans-CN', {numeric:true});
+      if(key === 'size') return sign * (a.size - b.size) || a.name.localeCompare(b.name,'zh-Hans-CN',{numeric:true});
+      if(key === 'time') return sign * (a.mtime - b.mtime) || a.name.localeCompare(b.name,'zh-Hans-CN',{numeric:true});
+      return 0;
+    });
+    return arr;
+  }
+
+  function renderStats(){
+    const files = state.data ? state.data.files : [];
+    const counts = {};
+    files.forEach(f=>counts[f.kind] = (counts[f.kind]||0)+1);
+    const total = files.length;
+    const cards = [
+      {cls:'', k:'文件总数', v:total, s:'个'},
+      {cls:'part', k:'零件', v:counts.part||0, s:'个'},
+      {cls:'assembly', k:'装配体', v:counts.assembly||0, s:'个'},
+      {cls:'drawing', k:'工程图', v:counts.drawing||0, s:'个'},
+      {cls:'', k:'占用空间', v:fmtSize(state.data ? state.data.totalBytes : 0), s:''}
+    ];
+    $('stats').innerHTML = cards.map(c=>`<div class="stat ${c.cls}"><span class="k">${c.k}</span><span class="v">${c.v}${c.s?`<small>${c.s}</small>`:''}</span></div>`).join('');
+  }
+
+  function renderChips(){
+    const files = state.data ? state.data.files : [];
+    const counts = {};
+    files.forEach(f=>counts[f.kind] = (counts[f.kind]||0)+1);
+    const kinds = TYPE_ORDER.filter(k=>counts[k]);
+    $('typeChips').innerHTML =
+      `<button class="chip ${state.type==='all'?'on':''}" data-type="all">全部类型<span class="n">${files.length}</span></button>` +
+      kinds.map(k=>`<button class="chip ${state.type===k?'on':''}" data-type="${k}"><span class="dot" style="background:${COLORS[k]}"></span>${KIND_LABEL[k]||k}<span class="n">${counts[k]}</span></button>`).join('');
+
+    const folders = state.data ? state.data.folders : [];
+    $('folderChips').innerHTML =
+      `<button class="chip ${state.folder==='all'?'on':''}" data-folder="all">全部目录<span class="n">${files.length}</span></button>` +
+      folders.map(f=>`<button class="chip ${state.folder===f.key?'on':''}" data-folder="${esc(f.key)}">${esc(f.label)}<span class="n">${f.count}</span></button>`).join('');
+
+    $('typeChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{state.type=b.dataset.type; renderChips(); renderContent();});
+    $('folderChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{state.folder=b.dataset.folder; renderChips(); renderContent();});
+  }
+
+  function cardHtml(f){
+    return `<article class="card fade-in" data-rel="${esc(f.rel)}" tabindex="0">
+      <div class="thumb">
+        <span class="badge">${esc(f.ext)}</span>
+        <span class="kind-label" style="background:${COLORS[f.kind]||COLORS.other}">${esc(f.typeLabel)}</span>
+        ${f.encrypted ? '<span class="enc-badge">已加密</span>' : ''}
+        ${thumbHtml(f)}
+      </div>
+      <div class="body">
+        <div class="name" title="${esc(f.name)}">${esc(f.name)}</div>
+        <div class="path" title="${esc(f.rel)}">${esc(f.folder)}</div>
+        <div class="meta"><span>${fmtSize(f.size)}</span><span>${fmtDate(f.mtime)}</span></div>
+      </div>
+    </article>`;
+  }
+
+  function rowHtml(f){
+    return `<div class="lrow fade-in" data-rel="${esc(f.rel)}">
+      <div class="licon">${svgArt(f.kind)}</div>
+      <div><div class="lname" title="${esc(f.name)}">${esc(f.name)}</div><div class="lpath">${esc(f.folder)}</div></div>
+      <div class="ltype">${esc(f.typeLabel)} · ${esc(f.ext)}${f.encrypted ? ' · <span style="color:#b45309;font-weight:700">已加密</span>' : ''}</div>
+      <div class="lsize">${fmtSize(f.size)}</div>
+      <div class="ldate">${fmtDate(f.mtime)}</div>
+      <div></div>
+    </div>`;
+  }
+
+  function renderContent(){
+    const arr = currentFiles();
+    const total = state.data ? state.data.files.length : 0;
+    $('resultLine').innerHTML = `显示 <b>${arr.length}</b> / ${total} 个文件`;
+    $('pathLine').textContent = state.data ? '目录：' + state.data.base : '';
+    const c = $('content');
+    if(!arr.length){
+      c.innerHTML = `<div class="empty">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+        <div>没有匹配的文件，换个关键词或筛选条件试试。</div></div>`;
+      return;
+    }
+    if(state.view === 'list'){
+      c.innerHTML = `<div class="list">
+        <div class="lrow lhead"><div></div><div>名称 / 位置</div><div>类型</div><div>大小</div><div>修改时间</div><div></div></div>
+        ${arr.map(rowHtml).join('')}
+      </div>`;
+    }else{
+      c.innerHTML = `<div class="grid">${arr.map(cardHtml).join('')}</div>`;
+    }
+    c.querySelectorAll('[data-rel]').forEach(el=>{
+      if(el.classList.contains('lhead')) return;
+      el.addEventListener('click', ()=>openModal(el.dataset.rel));
+      el.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') openModal(el.dataset.rel); });
+    });
+  }
+
+  // ------------------------------------------------------------------ modal helpers
+  function setExtraRows(rows){
+    $('metaExtra').innerHTML = rows.map(r=>`<tr><td class="k">${esc(r[0])}</td><td class="v">${r[1]}</td></tr>`).join('');
+  }
+  function setBaseInfo(f){
+    $('modalTags').innerHTML = `<span class="tag" style="background:${(COLORS[f.kind]||COLORS.other)}18; color:${COLORS[f.kind]||COLORS.other}">${esc(f.typeLabel)}</span>
+      <span class="tag" style="background:#eef1f6; color:#5b6779">${esc(f.ext)}</span>`;
+    $('modalName').textContent = f.name;
+    $('modalType').textContent = f.typeLabel + '（.' + f.ext.toLowerCase() + '）';
+    $('modalSize').textContent = fmtSize(f.size) + '（' + f.size.toLocaleString('zh-CN') + ' 字节）';
+    $('modalTime').textContent = fmtDate(f.mtime);
+    $('modalRel').textContent = f.rel;
+    $('modalFull').textContent = state.data.base.replace(/[\\\/]$/,'') + '\\' + f.rel.replace(/\//g,'\\');
+    setExtraRows([]);
+  }
+  function showOverlay(text, isError){
+    $('stageOverlay').classList.add('show');
+    $('stageOverlay').classList.toggle('error', !!isError);
+    $('stageOverlayBox').innerHTML = isError
+      ? esc(text)
+      : `<div class="spinner"></div><div>${esc(text)}</div>`;
+  }
+  function hideOverlay(){
+    $('stageOverlay').classList.remove('show');
+    $('stageOverlay').classList.remove('error');
+  }
+  function setActions(mode){
+    const show = (el, on)=>el.classList.toggle('hide', !on);
+    show($('btnFit'), mode === 'model3d');
+    show($('btnWire'), mode === 'model3d');
+    show($('btnFull'), ['model3d','preview','drawing'].includes(mode));
+    show($('btnOpenTab'), mode === 'drawing');
+    show($('viewerStats'), mode === 'model3d' || mode === 'drawing');
+    $('btnWire').classList.toggle('on', !!state.wireframe);
+  }
+  function updateFullBtn(){
+    $('btnFull').textContent = document.fullscreenElement ? '退出全屏' : '全屏';
+  }
+  function resetModalState(){
+    state.modalToken++;
+    if(state.viewer){ try{ state.viewer.dispose(); }catch(_){} state.viewer = null; }
+    if(document.fullscreenElement){ document.exitFullscreen().catch(()=>{}); }
+    $('viewerHost').innerHTML = '';
+    $('viewerHost').classList.remove('show');
+    $('simpleStage').classList.remove('hide');
+    $('simpleStage').innerHTML = '';
+    hideOverlay();
+    $('stageTabs').innerHTML = '';
+    $('stageToolbar').classList.add('hide');
+    $('viewerStats').textContent = '';
+    $('btnWire').classList.remove('on');
+    $('btnOpenTab').href = '#';
+    setExtraRows([]);
+    state.info = null; state.tabs = []; state.activeTab = null; state.model3dState = 'idle';
+    state.wireframe = false; state.loadMs = 0;
+  }
+  function renderTabs(){
+    $('stageTabs').innerHTML = state.tabs.map(t=>
+      `<button class="stab ${state.activeTab===t.id?'on':''}" data-tab="${esc(t.id)}" title="${esc(t.title||t.label)}">${esc(t.label)}</button>`
+    ).join('');
+    $('stageTabs').querySelectorAll('.stab').forEach(btn=>{
+      btn.onclick = ()=>onTabClick(btn.dataset.tab);
+    });
+  }
+
+  // ------------------------------------------------------------------ model 3D
+  function ensureViewer(token){
+    if(!window.SldModelViewer) throw new Error('未找到本地 3D 查看器脚本 /vendor/model-viewer.js');
+    if(!state.viewer){
+      state.viewer = new window.SldModelViewer($('viewerHost'), {
+        onStats: (stats)=>{
+          if(token === state.modalToken) renderViewerStats(stats, state.info);
+        }
+      });
+    }
+    return state.viewer;
+  }
+  function renderViewerStats(stats, info){
+    if(!stats){ $('viewerStats').textContent = ''; return; }
+    const parts = [fmtInt(stats.triangles) + ' 三角面'];
+    if(stats.source === 'exact') parts.push('精确转换');
+    else if(info && info.info && info.info.dimensions_mm) parts.push(fmtDims(info.info.dimensions_mm));
+    $('viewerStats').textContent = parts.join(' · ');
+  }
+  function renderModelRows(info){
+    const d = info.info || {};
+    const rows = [];
+    if(info.step){
+      rows.push(['文件格式', 'STEP（ISO 10303）']);
+      rows.push(['显示网格', '由 OpenCASCADE 读取 STEP 并生成三角网格预览（结果会缓存）']);
+      rows.push(['解析引擎', 'OpenCASCADE（STEP → GLB）']);
+      setExtraRows(rows);
+      return;
+    }
+    rows.push(['内嵌预览', info.preview ? '有（PNG 缩略图）' : '无（空白或未保存）']);
+    if(d.material) rows.push(['材质', esc(d.material)]);
+    if(info.savedMesh){
+      rows.push(['显示网格', `${fmtInt(d.triangles)} 面 · ${fmtInt(d.vertices)} 顶点`]);
+      if(d.dimensions_mm) rows.push(['外形尺寸', esc(fmtDims(d.dimensions_mm))]);
+      if(d.closed != null) rows.push(['网格封闭', d.closed ? '是' : `否（开边 ${d.open_edges}）`]);
+      if(d.volume_mm3 != null) rows.push(['体积', esc(fmtVolume(d.volume_mm3))]);
+    }else{
+      rows.push(['显示网格', '文件内未保存（3D 预览用精确转换现场生成）']);
+    }
+    rows.push(['特征 / 组件', `${d.featureCount||0} 个特征 · ${d.componentCount||0} 个组件`]);
+    if(d.assembly && d.assembly.summary){
+      rows.push(['装配信息', esc(String(d.assembly.summary)) + (d.assembly.complete === false ? '（部分引用未解析）' : '')]);
+    }
+    if(d.source_path) rows.push(['来源路径', esc(d.source_path)]);
+    rows.push(['解析引擎', info.savedMesh ? 'sldprt-export（显示网格）' : 'sld2step + OpenCASCADE']);
+    setExtraRows(rows);
+  }
+  function renderModelNote(info){
+    if(info.step){
+      $('modalNote').innerHTML = `<b>3D 预览：</b>该文件是 STEP 模型，将用开源引擎 OpenCASCADE 现场读取并生成 3D 预览，首次通常需要数秒到数十秒，较大装配体可能需要更久，结果会缓存在本机。左键旋转、滚轮缩放、右键平移；可切换线框或全屏查看。`;
+      return;
+    }
+    if(info.info && info.info.assembly && info.info.assembly.complete === false && info.preview){
+      $('modalNote').innerHTML = `<b>装配体预览：</b>该文件的显示网格不完整（部分组件没有内嵌网格），所以默认显示文件内嵌的完整预览图。点「3D 模型（部分）」可旋转查看已有网格的组件；最终外形请以预览图 / 工程图为准。`;
+      return;
+    }
+    if(info.savedMesh){
+      $('modalNote').innerHTML = `<b>3D 预览：</b>由开源引擎 sldprt-export（MIT 许可）读取文件内保存的显示网格并渲染，无需安装 SolidWorks。左键旋转、滚轮缩放、右键平移；可切换线框或全屏查看。`;
+    }else{
+      $('modalNote').innerHTML = `<b>3D 预览：</b>该文件没有保存显示网格，将用开源引擎 sld2step（OpenCASCADE 精确转换）现场生成模型，首次通常需要数秒到几十秒，复杂零件可能需要数分钟，结果会缓存在本机。转换失败时会显示原因，并可查看内嵌预览图。`;
+    }
+  }
+  function prepareModel(f, info, token){
+    state.info = info;
+    const partial = !!(info.info && info.info.assembly && info.info.assembly.complete === false);
+    state.meshPartial = partial;
+    state.tabs = [{id:'3d', label: info.step ? '3D 模型' : (info.savedMesh ? (partial ? '3D 模型（部分）' : '3D 模型') : '3D 模型（转换）')}];
+    if(info.preview) state.tabs.push({id:'preview', label:'内嵌预览'});
+    state.activeTab = (partial && info.preview) ? 'preview' : '3d';
+    state.model3dState = 'idle';
+    renderModelRows(info);
+    renderModelNote(info);
+    $('stageToolbar').classList.remove('hide');
+    if(state.activeTab === 'preview') showPreviewTab();
+    else show3DTab(f, info, token, false);
+  }
+  function show3DTab(f, info, token, retry){
+    if(!state.info) return;
+    state.activeTab = '3d';
+    renderTabs();
+    $('viewerHost').classList.add('show');
+    $('simpleStage').classList.add('hide');
+    setActions('model3d');
+    if(state.model3dState === 'loading'){
+      showOverlay(info.savedMesh ? '正在加载 3D 模型…' : (info.step ? '正在读取 STEP 并生成 3D 预览…\n首次通常需数秒至数十秒，较大装配体可能更久，结果会缓存' : '正在现场转换 3D 模型…\n通常需数秒到几十秒，复杂件可能数分钟；可先切“内嵌预览”，结果会缓存'), false);
+      return;
+    }
+    if(state.model3dState === 'ok'){
+      if(state.viewer) state.viewer.setActive(true);
+      hideOverlay();
+      return;
+    }
+    if(state.model3dState === 'error' && !retry){
+      showOverlay(state.model3dError || '3D 预览失败', true);
+      return;
+    }
+    if(!info.savedMesh && !info.glbReady){
+      state.model3dState = 'error';
+      state.model3dError = '3D 预览失败：\n本机转换环境（sld2step + OpenCASCADE + gltfpack + node）不可用，请检查 tools 目录或 README 中的安装步骤。';
+      showOverlay(state.model3dError, true);
+      return;
+    }
+    let viewer;
+    try{
+      viewer = ensureViewer(token);
+    }catch(err){
+      state.model3dState = 'error';
+      state.model3dError = '3D 预览失败：\n' + (err.message || err);
+      showOverlay(state.model3dError, true);
+      return;
+    }
+    state.model3dState = 'loading';
+    state.model3dError = '';
+    $('viewerStats').textContent = '';
+    showOverlay(info.savedMesh ? '正在加载 3D 模型…' : (info.step ? '正在读取 STEP 并生成 3D 预览…\n首次通常需数秒至数十秒，较大装配体可能更久，结果会缓存' : '正在现场转换 3D 模型…\n通常需数秒到几十秒，复杂件可能数分钟；可先切“内嵌预览”，结果会缓存'), false);
+    viewer.setActive(true);
+    viewer.setWireframe(!!state.wireframe);
+    const t0 = performance.now();
+    (async ()=>{
+      try{
+        if(info.savedMesh) await viewer.loadRaw('/api/mesh?rel=' + encodeURIComponent(f.rel));
+        else await viewer.loadGlb('/api/glb?rel=' + encodeURIComponent(f.rel));
+        if(token !== state.modalToken) return;
+        state.loadMs = Math.round(performance.now() - t0);
+        state.model3dState = 'ok';
+        if(state.activeTab === '3d') hideOverlay();
+      }catch(err){
+        if(token !== state.modalToken) return;
+        if(err && err.name === 'AbortError') return;
+        state.model3dState = 'error';
+        state.model3dError = '3D 预览失败：\n' + (err && err.message ? err.message : String(err));
+        if(state.activeTab === '3d') showOverlay(state.model3dError, true);
+      }
+    })();
+  }
+  function showPreviewTab(){
+    if(!state.current) return;
+    state.activeTab = 'preview';
+    renderTabs();
+    if(state.viewer) state.viewer.setActive(false);
+    $('viewerHost').classList.remove('show');
+    $('simpleStage').classList.remove('hide');
+    const f = state.current;
+    $('simpleStage').innerHTML = `<div class="preview-wrap">
+      <img class="real" src="/api/preview?rel=${encodeURIComponent(f.rel)}&v=${f.mtime}" alt="${esc(f.name)} 内嵌预览">
+      <div class="caption">文件内嵌预览图（PNG，640×480）</div>
+    </div>`;
+    if(state.viewer) state.viewer.setActive(false);
+    hideOverlay();
+    setActions('preview');
+  }
+
+  // ------------------------------------------------------------------ drawing
+  function renderDrawingRows(activeSheet){
+    const info = state.info;
+    if(!info) return;
+    const rows = [];
+    rows.push(['图纸页数', `${info.sheets.length} 张`]);
+    if(activeSheet){
+      rows.push(['当前图纸', `第 ${activeSheet.index+1} 张${activeSheet.name ? ' · ' + esc(activeSheet.name) : ''}`]);
+      if(activeSheet.width && activeSheet.height) rows.push(['图纸尺寸', `${esc(activeSheet.width)} × ${esc(activeSheet.height)} mm`]);
+      rows.push(['图元 / 视图', `${fmtInt(activeSheet.elements)} 个图元 · ${fmtInt(activeSheet.views)} 个视图`]);
+    }
+    rows.push(['解析引擎', 'OpenSW（SLDDRW → SVG 矢量）']);
+    rows.push(['内嵌预览', info.preview ? '有（PNG 缩略图）' : '无（空白或未保存）']);
+    setExtraRows(rows);
+  }
+  function renderDrawingNote(){
+    $('modalNote').innerHTML = `<b>图纸预览：</b>由开源引擎 OpenSW（AGPL-3.0）解析为 SVG 矢量图，可直接查看和缩放，无需安装 SolidWorks。点击“新标签页”可在浏览器中放大、平移或打印；多张图纸可在此切换。`;
+  }
+  function prepareDrawing(f, info, token){
+    state.info = info;
+    state.tabs = info.sheets.map(s=>({id:'sheet'+s.index, label:`图纸 ${s.index+1}`, title:s.name}));
+    state.model3dState = 'idle';
+    renderDrawingNote();
+    if(!state.tabs.length){
+      $('stageToolbar').classList.remove('hide');
+      showOverlay('图纸解析完成，但没有可显示的图纸页。', true);
+      return;
+    }
+    $('stageToolbar').classList.remove('hide');
+    state.activeTab = state.tabs[0].id;
+    showSheetTab(state.tabs[0].id);
+  }
+  function showSheetTab(tabId){
+    const info = state.info;
+    if(!info || !info.sheets) return;
+    const sheet = info.sheets.find(s=>'sheet'+s.index === tabId);
+    if(!sheet) return;
+    state.activeTab = tabId;
+    renderTabs();
+    if(state.viewer) state.viewer.setActive(false);
+    $('viewerHost').classList.remove('show');
+    $('simpleStage').classList.remove('hide');
+    setActions('drawing');
+    $('btnOpenTab').href = sheet.svgUrl;
+    $('viewerStats').textContent = `图纸 ${sheet.index+1}/${info.sheets.length}` +
+      (sheet.width && sheet.height ? ` · ${sheet.width} × ${sheet.height} mm` : '');
+    renderDrawingRows(sheet);
+    showOverlay('正在载入图纸…', false);
+    $('simpleStage').innerHTML = `<div class="sheet-wrap">
+      <img class="sheet-img" id="sheetImg" src="${sheet.svgUrl}" alt="图纸 ${sheet.index+1}">
+      <div class="caption">图纸 ${sheet.index+1} / ${info.sheets.length} · SVG 矢量图</div>
+    </div>`;
+    const img = $('sheetImg');
+    if(img){
+      img.addEventListener('load', ()=>{ if(state.activeTab === tabId) hideOverlay(); });
+      img.addEventListener('error', ()=>{ if(state.activeTab === tabId) showOverlay('图纸加载失败，可尝试点击“新标签页”直接打开 SVG。', true); });
+      if(img.complete && img.naturalWidth > 0 && state.activeTab === tabId) hideOverlay();
+    }
+  }
+  function onTabClick(id){
+    if(!state.info || !state.current) return;
+    const kind = state.info.kind;
+    if(kind === 'model'){
+      if(id === '3d'){
+        const retry = state.activeTab === '3d' && state.model3dState === 'error';
+        show3DTab(state.current, state.info, state.modalToken, retry);
+      }else if(id === 'preview'){
+        showPreviewTab();
+      }
+    }else if(kind === 'drawing'){
+      if(id === state.activeTab) return;
+      showSheetTab(id);
+    }
+  }
+
+  // ------------------------------------------------------------------ open / close modal
+  async function getJSON(url){
+    const res = await fetch(url, {cache:'no-store'});
+    const text = await res.text();
+    let data = null;
+    try{ data = text ? JSON.parse(text) : {}; }catch(_){ data = null; }
+    if(!res.ok) throw new Error((data && data.error) || text || ('HTTP ' + res.status));
+    return data || {};
+  }
+
+  async function openAlternate(alt, btn){
+    if(!alt || !alt.dir || !btn || btn.disabled) return;
+    const oldLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '正在切换到旧版目录…';
+    try{
+      const res = await fetch('/api/set-dir', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({path: alt.dir})});
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      closeModal();
+      state.q = ''; state.type = 'all'; state.folder = 'all';
+      $('searchInput').value = '';
+      await load();
+      toast('已切换到：' + (data.baseName || data.base || '旧版目录'));
+      if(state.data && state.data.files.some(x=>x.rel === alt.rel)) openModal(alt.rel);
+      else toast('旧版目录中没有找到同名文件');
+    }catch(err){
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+      toast('打开旧版失败：' + (err.message || err));
+    }
+  }
+
+  async function openModal(rel){
+    const f = state.data && state.data.files.find(x=>x.rel === rel);
+    if(!f) return;
+    resetModalState();
+    state.current = f;
+    const token = state.modalToken;
+    setBaseInfo(f);
+    $('modalBack').classList.add('show');
+    if(isImage(f)){
+      $('simpleStage').innerHTML = `<div class="preview-wrap"><img class="real" src="/api/file?rel=${encodeURIComponent(f.rel)}" alt="${esc(f.name)}"></div>`;
+      $('modalNote').innerHTML = `<b>预览：</b>直接读取原始图片文件显示。`;
+      hideOverlay();
+      return;
+    }
+    if(f.encrypted){
+      $('modalTags').innerHTML += `<span class="tag" style="background:#fbeee6;color:#b45309">已加密</span>`;
+      $('simpleStage').innerHTML = `<div class="fallback-big">${svgArt(f.kind)}<div class="caption">企业透明加密文件（%TSD-Header-###%）</div></div>`;
+      $('modalNote').innerHTML = `<b>无法预览：</b>该文件带有企业透明加密文件头（<code>%TSD-Header-###%</code>），开源解析引擎读到的只是密文，不是有效的 SolidWorks 文件。请在有解密权限的环境里用 SolidWorks 打开，或另存 / 导出为未加密的 SLDPRT、SLDASM、SLDDRW 后再预览。`;
+      hideOverlay();
+      setActions('none');
+      try{
+        const info = await getJSON('/api/info?rel=' + encodeURIComponent(f.rel));
+        if(token !== state.modalToken || state.current !== f) return;
+        if(info.alternate){
+          $('modalNote').innerHTML += `<div style="margin-top:10px"><button type="button" class="btn small" id="altOpenBtn">打开 ${esc(info.alternate.label)}</button></div>`;
+          const altBtn = $('altOpenBtn');
+          if(altBtn) altBtn.addEventListener('click', ()=>openAlternate(info.alternate, altBtn));
+        }
+      }catch(_){}
+      return;
+    }
+    if(!['part','assembly','drawing','cad'].includes(f.kind)){
+      $('simpleStage').innerHTML = `<div class="fallback-big">${svgArt(f.kind)}<div class="caption">${esc(f.typeLabel)} · ${esc(f.ext)}</div></div>`;
+      $('modalNote').innerHTML = `<b>说明：</b>该类型文件暂不在本页解析范围内，可在资源管理器中定位后用本机程序打开。`;
+      hideOverlay();
+      return;
+    }
+    $('modalNote').innerHTML = `<b>正在解析：</b>调用本机开源解析引擎读取文件内容…`;
+    showOverlay('正在解析文件…\n首次打开大装配体或复杂工程图可能需要数秒到几十秒', false);
+    try{
+      const info = await getJSON('/api/info?rel=' + encodeURIComponent(f.rel));
+      if(token !== state.modalToken || state.current !== f) return;
+      state.info = info;
+      if(info.kind === 'model') prepareModel(f, info, token);
+      else if(info.kind === 'drawing') prepareDrawing(f, info, token);
+      else{
+        $('simpleStage').innerHTML = `<div class="fallback-big">${svgArt(f.kind)}<div class="caption">${esc(f.typeLabel)} · ${esc(f.ext)}</div></div>`;
+        hideOverlay();
+      }
+    }catch(err){
+      if(token !== state.modalToken) return;
+      showOverlay('解析失败：\n' + (err.message || err), true);
+      $('modalNote').innerHTML = `<b>解析失败：</b>${esc(err.message || err)}`;
+    }
+  }
+  function closeModal(){
+    $('modalBack').classList.remove('show');
+    resetModalState();
+    state.current = null;
+  }
+
+  function toast(msg){
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 1700);
+  }
+
+  // ------------------------------------------------------------------ directory picker
+  let pickerData = null;
+  let pickerBusy = false;
+  const folderIcon = `<svg class="folder" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>`;
+  const chevronIcon = `<svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>`;
+
+  function sameDirPath(a, b){
+    const norm = (s)=>String(s || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+    return norm(a) === norm(b);
+  }
+
+  function renderPicker(data){
+    pickerData = data;
+    $('pickerPath').value = data.path;
+    $('pickerUp').disabled = !data.parent;
+    $('pickerMsg').textContent = '';
+    const chips = data.shortcuts.concat(data.drives).map(item=>{
+      const on = sameDirPath(item.path, data.path) ? ' on' : '';
+      return `<button class="chip${on}" data-pick-path="${esc(item.path)}" title="${esc(item.path)}"><span class="dot" style="background:#d99a2b"></span>${esc(item.label)}</button>`;
+    }).join('');
+    $('pickerShortcuts').innerHTML = chips;
+    $('pickerShortcuts').querySelectorAll('[data-pick-path]').forEach(b=>{
+      b.addEventListener('click', ()=>loadPicker(b.dataset.pickPath));
+    });
+    $('pickerListLabel').textContent = '子文件夹 · ' + data.dirs.length + (data.truncated ? '（仅显示前 500 个）' : '');
+    if(!data.dirs.length){
+      $('pickerList').innerHTML = `<div class="picker-empty">此文件夹下没有子文件夹</div>`;
+    }else{
+      $('pickerList').innerHTML = data.dirs.map(d=>
+        `<button class="picker-row" data-pick-path="${esc(d.path)}" title="进入 ${esc(d.path)}">${folderIcon}<span class="pname">${esc(d.name)}</span>${chevronIcon}</button>`
+      ).join('');
+      $('pickerList').querySelectorAll('[data-pick-path]').forEach(b=>{
+        b.addEventListener('click', ()=>loadPicker(b.dataset.pickPath));
+      });
+    }
+    $('pickerHint').innerHTML = `将预览：<b>${esc(data.path)}</b><br>会递归扫描所有子文件夹${data.isCurrent ? ' · 当前正在预览此目录' : ''}`;
+    $('pickerChoose').disabled = false;
+    $('pickerChoose').textContent = data.isCurrent ? '重新载入此目录' : '选择此文件夹';
+    $('pickerList').scrollTop = 0;
+  }
+
+  async function loadPicker(path){
+    $('pickerMsg').textContent = '';
+    $('pickerChoose').disabled = true;
+    $('pickerList').innerHTML = `<div class="picker-empty">正在读取文件夹…</div>`;
+    try{
+      const url = '/api/browse' + (path ? '?path=' + encodeURIComponent(path) : '');
+      const res = await fetch(url, {cache:'no-store'});
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      renderPicker(data);
+    }catch(err){
+      pickerData = null;
+      const msg = err.message || String(err);
+      $('pickerMsg').textContent = msg;
+      $('pickerList').innerHTML = `<div class="picker-empty">${esc(msg)}</div>`;
+      $('pickerHint').innerHTML = '';
+      $('pickerChoose').disabled = true;
+      $('pickerChoose').textContent = '选择此文件夹';
+      $('pickerUp').disabled = true;
+    }
+  }
+
+  function openPicker(){
+    $('pickerBack').classList.add('show');
+    pickerData = null;
+    $('pickerMsg').textContent = '';
+    $('pickerHint').innerHTML = '';
+    $('pickerChoose').disabled = true;
+    $('pickerChoose').textContent = '选择此文件夹';
+    $('pickerList').innerHTML = `<div class="picker-empty">正在读取文件夹…</div>`;
+    loadPicker('');
+  }
+
+  function closePicker(){
+    $('pickerBack').classList.remove('show');
+    pickerData = null;
+  }
+
+  async function choosePickerDir(){
+    if(!pickerData || pickerBusy) return;
+    const path = pickerData.path;
+    pickerBusy = true;
+    const btn = $('pickerChoose');
+    const oldLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '正在切换…';
+    try{
+      const res = await fetch('/api/set-dir', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({path})
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      $('pickerBack').classList.remove('show');
+      pickerData = null;
+      state.q = ''; state.type = 'all'; state.folder = 'all';
+      $('searchInput').value = '';
+      await load();
+      toast('已切换到：' + (data.baseName || data.base));
+    }catch(err){
+      $('pickerMsg').textContent = '切换失败：' + (err.message || err);
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+    }finally{
+      pickerBusy = false;
+    }
+  }
+
+  async function load(){
+    $('content').innerHTML = `<div class="empty">正在扫描目录…</div>`;
+    try{
+      const res = await fetch('/api/scan', {cache:'no-store'});
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      state.data = data;
+      $('dirLine').textContent = data.base + '  ·  ' + data.generatedAt + ' 扫描';
+      const n = data.files.length;
+      const hasSW = data.files.filter(f=>['part','assembly','drawing'].includes(f.kind)).length;
+      const hasStep = data.files.filter(f=>f.kind === 'cad').length;
+      const enc = data.files.filter(f=>f.encrypted).length;
+      const typeBits = [];
+      if(hasSW) typeBits.push(`${hasSW} 个 SolidWorks 文件`);
+      if(hasStep) typeBits.push(`${hasStep} 个 STEP 文件`);
+      $('noticeText').innerHTML = `<b>已接入开源解析引擎：</b>共 <b>${n}</b> 个文件` + (typeBits.length ? `，其中 ${typeBits.join('、')}` : '') + `。SLDPRT / SLDASM 可在线旋转查看 3D 模型（优先读取文件内保存的显示网格；没有网格时用 OpenCASCADE 本机精确转换，首次通常数秒到几十秒、复杂件更久），STEP / STP 用 OpenCASCADE 在线生成 3D 预览，SLDDRW 可查看 SVG 矢量图纸；全部在本机完成，无需安装 SolidWorks / eDrawings。` +
+        (enc ? ` <span style="color:#b45309;font-weight:700">注意：其中 ${enc} 个文件带有企业透明加密文件头（%TSD-Header-###%），开源引擎只能读到密文，无法预览。</span>` : '');
+      renderStats(); renderChips(); renderContent();
+    }catch(err){
+      $('content').innerHTML = `<div class="empty">读取失败：${esc(err.message)}</div>`;
+    }
+  }
+
+  async function post(path, rel){
+    try{
+      const res = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rel})});
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    }catch(err){ toast('操作失败：' + err.message); throw err; }
+  }
+
+  // ------------------------------------------------------------------ events
+  $('searchInput').addEventListener('input', (e)=>{ state.q = e.target.value; renderContent(); });
+  $('sortSelect').addEventListener('change', (e)=>{ state.sort = e.target.value; renderContent(); });
+  $('viewGrid').addEventListener('click', ()=>{ state.view='grid'; $('viewGrid').classList.add('on'); $('viewList').classList.remove('on'); renderContent(); });
+  $('viewList').addEventListener('click', ()=>{ state.view='list'; $('viewList').classList.add('on'); $('viewGrid').classList.remove('on'); renderContent(); });
+  $('refreshBtn').addEventListener('click', load);
+  $('pickDirBtn').addEventListener('click', openPicker);
+  $('dirLine').addEventListener('click', openPicker);
+  $('pickerClose').addEventListener('click', closePicker);
+  $('pickerCancel').addEventListener('click', closePicker);
+  $('pickerBack').addEventListener('click', (e)=>{ if(e.target === $('pickerBack')) closePicker(); });
+  $('pickerUp').addEventListener('click', ()=>{ if(pickerData && pickerData.parent) loadPicker(pickerData.parent); });
+  $('pickerGo').addEventListener('click', ()=>loadPicker($('pickerPath').value.trim()));
+  $('pickerPath').addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter'){ e.preventDefault(); loadPicker($('pickerPath').value.trim()); }
+  });
+  $('pickerChoose').addEventListener('click', choosePickerDir);
+  $('closeX').addEventListener('click', closeModal);
+  $('modalBack').addEventListener('click', (e)=>{ if(e.target === $('modalBack')) closeModal(); });
+  document.addEventListener('keydown', (e)=>{
+    if(e.key !== 'Escape') return;
+    if($('pickerBack').classList.contains('show')){ closePicker(); return; }
+    if(!document.fullscreenElement && $('modalBack').classList.contains('show')) closeModal();
+  });
+  document.addEventListener('fullscreenchange', updateFullBtn);
+
+  $('btnFit').addEventListener('click', ()=>{ if(state.viewer && state.activeTab === '3d') state.viewer.resetView(); });
+  $('btnWire').addEventListener('click', ()=>{
+    state.wireframe = !state.wireframe;
+    if(state.viewer) state.viewer.setWireframe(state.wireframe);
+    $('btnWire').classList.toggle('on', state.wireframe);
+  });
+  $('btnFull').addEventListener('click', async ()=>{
+    const el = $('modalPreview');
+    try{
+      if(document.fullscreenElement) await document.exitFullscreen();
+      else if(el.requestFullscreen) await el.requestFullscreen();
+      else toast('当前浏览器不支持全屏');
+    }catch(err){ toast('无法切换全屏：' + (err.message || err)); }
+  });
+
+  $('btnReveal').addEventListener('click', async ()=>{
+    if(!state.current) return;
+    await post('/api/reveal', state.current.rel);
+    toast('已在资源管理器中定位');
+  });
+  $('btnOpen').addEventListener('click', async ()=>{
+    if(!state.current) return;
+    try{ await post('/api/open', state.current.rel); toast('已调用系统默认程序'); }
+    catch(e){ /* toast 已提示 */ }
+  });
+  $('btnCopy').addEventListener('click', async ()=>{
+    if(!state.current) return;
+    const full = state.data.base.replace(/[\\\/]$/,'') + '\\' + state.current.rel.replace(/\//g,'\\');
+    try{
+      await navigator.clipboard.writeText(full);
+      toast('路径已复制');
+    }catch(e){
+      const ta = document.createElement('textarea');
+      ta.value = full; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); toast('路径已复制'); }catch(_){ toast('复制失败'); }
+      ta.remove();
+    }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

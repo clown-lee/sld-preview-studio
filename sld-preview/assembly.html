@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>装配工作台 · 模型文件预览台</title>
+<style>
+  :root{
+    --ink:#152238; --muted:#64748b; --line:#dbe4f0; --panel:#ffffff; --bg:#eef2f8;
+    --blue:#2f6fed; --blue-dark:#2456c8; --orange:#d97706; --red:#dc2626; --green:#0f8a5f;
+    --shadow:0 8px 24px rgba(15,23,42,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:"Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+  button,input,select{font-family:inherit}
+  .hidden{display:none !important}
+  .topbar{
+    height:58px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 16px;
+    background:radial-gradient(700px 160px at 85% -60%,rgba(86,140,255,.5),transparent 60%),linear-gradient(120deg,#0e1b31,#1b3560);
+    color:#fff; box-shadow:0 2px 10px rgba(15,23,42,.18); position:relative; z-index:10;
+  }
+  .topbar-left{display:flex; align-items:center; gap:12px; min-width:0}
+  .back{display:inline-flex;align-items:center;gap:5px;color:#cfe0ff;text-decoration:none;font-size:12.5px;border:1px solid rgba(255,255,255,.22);border-radius:8px;padding:5px 9px;white-space:nowrap;background:rgba(255,255,255,.08)}
+  .back:hover{background:rgba(255,255,255,.16)}
+  .topbar h1{font-size:16px;margin:0;font-weight:650;white-space:nowrap}
+  .dir-line{font-size:11.5px;color:#aebedb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+  .topbar-actions{display:flex;align-items:center;gap:7px;flex-wrap:nowrap}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 11px;font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:.15s}
+  .btn:hover{border-color:#bcc9df;box-shadow:0 2px 8px rgba(15,23,42,.08)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(135deg,#3b7bf5,#2557d6);border-color:#2557d6;color:#fff}
+  .btn.primary:hover{filter:brightness(1.05)}
+  .btn.danger{color:var(--red);border-color:#f2c5c5}
+  .btn.ghost{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff}
+  .btn.ghost:hover{background:rgba(255,255,255,.18)}
+  .btn.sm{padding:4px 8px;font-size:12px}
+  .btn.demo{background:linear-gradient(135deg,#6d5dfc,#24b7ff);border-color:transparent;color:#fff;font-weight:650}
+  .btn.demo:hover{filter:brightness(1.08);box-shadow:0 4px 14px rgba(80,120,255,.35)}
+  .btn.rec-on{background:#dc2626;border-color:#b91c1c;color:#fff}
+  .btn.rec-on:hover{background:#c81e1e}
+  .file-btn{position:relative;overflow:hidden}
+  .file-btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .workspace{display:flex;height:calc(100vh - 58px);min-height:0}
+  .sidebar{width:312px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .side-scroll{overflow:auto;padding:12px 12px 18px;display:flex;flex-direction:column;gap:12px}
+  .card{border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:#fff}
+  .card h2{font-size:12.5px;letter-spacing:.3px;color:#41526a;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;font-weight:650}
+  .count-pill{font-size:11px;background:#eef4ff;color:#2560d0;border-radius:99px;padding:1px 8px;font-weight:600}
+  .empty{font-size:12px;color:var(--muted);line-height:1.7;padding:8px 2px}
+  .part-list{display:flex;flex-direction:column;gap:5px;max-height:300px;overflow:auto;margin:-2px}
+  .part-row{display:flex;align-items:flex-start;gap:7px;padding:6px 7px;border:1px solid transparent;border-radius:8px;cursor:pointer}
+  .part-row:hover{background:#f4f8ff}
+  .part-row.sel{background:#edf5ff;border-color:#9ec0ff}
+  .dot{width:10px;height:10px;border-radius:3px;margin-top:4px;flex:none;border:1px solid rgba(0,0,0,.12)}
+  .part-main{min-width:0;flex:1}
+  .part-name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .part-sub{font-size:10.5px;color:var(--muted);margin-top:1px}
+  .icon-btn{border:0;background:transparent;color:#94a3b8;cursor:pointer;font-size:12px;padding:2px 4px;border-radius:5px;line-height:1.2}
+  .icon-btn:hover{background:#e8eef8;color:var(--ink)}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .prop-grid{display:grid;grid-template-columns:42px 1fr;gap:6px 8px;align-items:center;font-size:12px}
+  .prop-grid label{color:#52647d}
+  .vec-row{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+  .vec-row input{width:100%;border:1px solid var(--line);border-radius:6px;padding:4px 5px;font-size:12px;color:var(--ink);text-align:right;background:#fbfdff}
+  .vec-row input:focus{outline:2px solid #bcd3ff;border-color:#7da7f5}
+  .sel-title{font-size:12.5px;font-weight:650;word-break:break-all;line-height:1.45;margin-bottom:2px}
+  .sel-sub{font-size:11px;color:var(--muted);margin-bottom:9px}
+  .hint{font-size:11px;color:var(--muted);line-height:1.65}
+  kbd{font-size:10px;border:1px solid #d5deec;border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#f8fafc;color:#475569;font-family:inherit}
+  .export-info{border:1px solid #cfe0ff;background:#f4f9ff;border-radius:8px;padding:7px 8px;font-size:11px;line-height:1.5;color:#264b8c;margin-top:8px}
+  .export-info .path{word-break:break-all;margin-bottom:6px}
+  .viewport-wrap{flex:1;min-width:0;position:relative;background:radial-gradient(1100px 480px at 55% 15%,#ffffff 0%,#f1f5fb 55%,#e7edf7 100%)}
+  #viewport{position:absolute;inset:0}
+  #viewport canvas{display:block;width:100%;height:100%;outline:none}
+  .hud{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+  .hud > *{pointer-events:auto}
+  .hud-card{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border:1px solid #d8e2f0;border-radius:10px;padding:5px 7px;display:flex;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(15,23,42,.08);font-size:12px;color:#334155}
+  .segmented{display:flex;padding:2px;gap:2px;background:#edf2fa;border-radius:8px}
+  .segmented button{border:0;background:transparent;border-radius:6px;padding:4px 9px;font-size:12px;color:#51637a;cursor:pointer}
+  .segmented button.on{background:#fff;color:var(--blue-dark);font-weight:650;box-shadow:0 1px 4px rgba(15,23,42,.12)}
+  .hud-card label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .hud-card select{border:1px solid #d8e2f0;border-radius:6px;padding:2px 4px;font-size:11.5px;background:#fff;color:#334155}
+  .status-bar{position:absolute;left:14px;bottom:14px;max-width:min(760px,calc(100% - 28px));background:rgba(15,23,42,.82);color:#eaf1ff;border-radius:9px;padding:7px 11px;font-size:12px;line-height:1.5;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5;white-space:pre-wrap;word-break:break-word}
+  .status-bar.show{opacity:1}
+  .status-bar.err{background:rgba(153,27,27,.9)}
+  .loading-cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(241,245,251,.55);z-index:20;backdrop-filter:blur(2px)}
+  .loading-box{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px 22px;box-shadow:var(--shadow);display:flex;align-items:center;gap:11px;font-size:13px;color:#334155;max-width:min(620px,90vw)}
+  .spinner{width:18px;height:18px;border:2px solid #c7d7f3;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;flex:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);background:rgba(15,23,42,.9);color:#fff;border-radius:9px;padding:8px 14px;font-size:12.5px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;max-width:80%;text-align:center}
+  .toast.show{opacity:1}
+  .modal-back{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:22px}
+  .modal{width:min(880px,96vw);height:min(640px,92vh);background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(15,23,42,.28);display:flex;flex-direction:column;overflow:hidden}
+  .modal-head{padding:14px 17px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .modal-head h3{margin:0;font-size:15px}
+  .modal-head p{margin:3px 0 0;color:var(--muted);font-size:11.5px;line-height:1.5}
+  .modal-close{border:0;background:#f1f5fb;border-radius:8px;width:28px;height:28px;font-size:16px;cursor:pointer;color:#64748b}
+  .modal-tools{padding:10px 17px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid #eef2f8;background:#fbfdff}
+  .modal-tools input[type=text]{flex:1;min-width:200px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px}
+  .modal-tools select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;background:#fff}
+  .pick-list{flex:1;overflow:auto;padding:6px 10px}
+  .pick-row{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:12.5px;border:1px solid transparent}
+  .pick-row:hover{background:#f5f9ff}
+  .pick-row.disabled{color:#8b99ac;cursor:not-allowed;background:#fafbfd}
+  .pick-row input{width:15px;height:15px;flex:none;accent-color:var(--blue)}
+  .pick-main{flex:1;min-width:0}
+  .pick-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+  .pick-sub{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{font-size:10.5px;border-radius:99px;padding:1px 7px;white-space:nowrap;flex:none}
+  .badge.part{background:#e8f7f0;color:#087a52}
+  .badge.assembly{background:#e9f1ff;color:#2557c9}
+  .badge.enc{background:#feeeee;color:#c02626}
+  .modal-foot{padding:11px 17px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fbfdff}
+  .modal-foot .sel-count{font-size:12.5px;color:#475569}
+  @media (max-width:1050px){
+    .sidebar{width:266px}
+    .dir-line{max-width:180px}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="back" href="/">← 预览台</a>
+    <h1>装配工作台</h1>
+    <span class="dir-line" id="dirLine" title="当前目录">读取目录中…</span>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn demo" id="demoBtn" title="播放产品演示镜头（含光路特效，可录制视频）">▶ 产品演示</button>
+    <button class="btn ghost" id="recBtn" title="录制工作台画面到 _装配输出">● 录屏</button>
+    <button class="btn primary" id="addBtn">＋ 添加零件</button>
+    <button class="btn ghost" id="exportGlbBtn" title="导出为单个二进制 glTF 文件（保留零件层级，未加密）">导出 GLB</button>
+    <button class="btn ghost" id="exportStlBtn" title="导出为二进制 STL 网格（未加密）">导出 STL</button>
+    <button class="btn ghost" id="exportStepBtn" title="导出为未加密 STEP AP214 装配文件（保留零件层级；支持单个 SLDPRT / STEP 模型）">导出 STEP</button>
+    <button class="btn ghost" id="saveLayoutBtn" title="保存各零件的位置与旋转到布局文件">保存布局</button>
+    <label class="btn ghost file-btn" title="载入之前保存的装配布局">载入布局<input type="file" id="loadLayoutInput" accept=".json,application/json"></label>
+    <button class="btn ghost" id="clearBtn">清空</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="side-scroll">
+      <section class="card">
+        <h2>已添加零件 <span class="count-pill" id="partCount">0</span></h2>
+        <div id="partList"></div>
+      </section>
+
+      <section class="card" id="propsCard">
+        <h2>选中零件</h2>
+        <div id="propsEmpty" class="empty">还没有选中零件。左侧点击一个零件，或点上方「添加零件」。</div>
+        <div id="propsBody" class="hidden">
+          <div class="sel-title" id="selName"></div>
+          <div class="sel-sub" id="selSub"></div>
+          <div class="prop-grid">
+            <label>位置</label>
+            <div class="vec-row">
+              <input id="posX" type="number" step="0.1" title="X（毫米）">
+              <input id="posY" type="number" step="0.1" title="Y（毫米）">
+              <input id="posZ" type="number" step="0.1" title="Z（毫米）">
+            </div>
+            <label>旋转°</label>
+            <div class="vec-row">
+              <input id="rotX" type="number" step="1" title="绕 X 轴（度）">
+              <input id="rotY" type="number" step="1" title="绕 Y 轴（度）">
+              <input id="rotZ" type="number" step="1" title="绕 Z 轴（度）">
+            </div>
+          </div>
+          <div class="row" style="margin-top:9px">
+            <button class="btn sm" id="groundBtn">底部贴地</button>
+            <button class="btn sm" id="originBtn">移到原点</button>
+            <button class="btn sm" id="zeroRotBtn">旋转归零</button>
+            <button class="btn sm" id="focusSelBtn">聚焦</button>
+            <button class="btn sm danger" id="removeSelBtn">移除</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>导出记录</h2>
+        <div class="empty" id="exportEmpty">导出的未加密 GLB / STL / STEP 会保存在当前目录的 <b>_装配输出</b> 文件夹中。</div>
+        <div class="export-info hidden" id="exportInfo">
+          <div class="path" id="exportPath"></div>
+          <div class="row">
+            <button class="btn sm" id="revealExportBtn">在资源管理器中显示</button>
+            <button class="btn sm" id="copyExportBtn">复制路径</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>操作说明</h2>
+        <div class="hint">
+          点击模型选中；拖动<b>彩色箭头</b>移动，拖动<b>圆环</b>旋转。空白处左键旋转视角，右键平移，滚轮缩放。<br><br>
+          <kbd>W</kbd> 移动模式 · <kbd>E</kbd> 旋转模式 · <kbd>Delete</kbd> 移除选中 · <kbd>Esc</kbd> 取消选中。<br><br>
+          单位：位置为毫米（mm），旋转为度（°）。装配结果可导出为<b>未加密</b>的 GLB（保留零件节点）、STL（合并网格）或 STEP AP214 装配文件（保留零件层级，支持单个 SLDPRT / STEP 模型，遇到 SLDASM 请改用 GLB / STL）；STEP 可在其他 CAD / 查看器中再次打开，但不是 SolidWorks 原生特征装配体。
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <main class="viewport-wrap">
+    <div id="viewport"></div>
+    <div class="hud">
+      <div class="hud-card">
+        <div class="segmented" id="modeSeg">
+          <button data-mode="translate" class="on">移动 (W)</button>
+          <button data-mode="rotate">旋转 (E)</button>
+        </div>
+      </div>
+      <div class="hud-card">
+        <label><input type="checkbox" id="snapChk" checked> 吸附</label>
+        <select id="snapSel" title="移动吸附步长">
+          <option value="0.5">0.5 mm</option>
+          <option value="1" selected>1 mm</option>
+          <option value="2">2 mm</option>
+          <option value="5">5 mm</option>
+          <option value="10">10 mm</option>
+        </select>
+      </div>
+      <div class="hud-card">
+        <label title="旋转控制柄使用零件自身坐标轴"><input type="checkbox" id="localChk"> 局部坐标</label>
+      </div>
+      <div class="hud-card">
+        <button class="btn sm" id="fitBtn" title="让所有已显示的零件进入视野">适合全部</button>
+        <button class="btn sm" id="focusBtn" title="聚焦选中零件">聚焦选中</button>
+      </div>
+    </div>
+    <div class="status-bar" id="statusBar"></div>
+    <div class="toast" id="toast"></div>
+    <div class="loading-cover hidden" id="loadingCover">
+      <div class="loading-box"><span class="spinner"></span><span id="loadingText">正在加载…</span></div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-back hidden" id="pickerModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="添加零件">
+    <div class="modal-head">
+      <div>
+        <h3>添加零件 / 装配体 / STEP 模型</h3>
+        <p id="pickerHint">从当前目录选择未加密的 SLDPRT / SLDASM / STEP 模型，可一次多选。</p>
+      </div>
+      <button class="modal-close" id="pickerCloseBtn" title="关闭">×</button>
+    </div>
+    <div class="modal-tools">
+      <input type="text" id="pickerSearch" placeholder="搜索文件名或路径…">
+      <select id="pickerKind">
+        <option value="all">全部模型</option>
+        <option value="part">仅 SLDPRT 零件</option>
+        <option value="assembly">仅 SLDASM 装配体</option>
+        <option value="cad">仅 STEP 模型</option>
+        <option value="usable">仅未加密</option>
+      </select>
+      <button class="btn sm" id="pickerAllBtn">全选当前可导入</button>
+    </div>
+    <div class="pick-list" id="pickerList"></div>
+    <div class="modal-foot">
+      <span class="sel-count" id="pickerCount">已选 0 个</span>
+      <div class="row">
+        <button class="btn" id="pickerCancelBtn">取消</button>
+        <button class="btn primary" id="pickerAddBtn" disabled>添加到装配台</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/vendor/assembly.js"></script>
+<script>
+(function(){
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const kit = window.AssemblyKit;
+  if (!kit || !kit.THREE) {
+    document.body.innerHTML = '<div style="padding:30px;font:14px Microsoft YaHei">Three.js 装配渲染模块未加载，请刷新页面或检查 vendor/assembly.js。</div>';
+    return;
+  }
+  const { THREE, OrbitControls, TransformControls, GLTFLoader, MeshoptDecoder, GLTFExporter, STLExporter } = kit;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const clampNum = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+  const fmt = (n, d = 2) => { const v = Number(n); if (!Number.isFinite(v)) return '0'; return (Math.abs(v) < 1e-7 ? 0 : v).toFixed(d).replace(/\.?0+$/, '') || '0'; };
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = () => { const d = new Date(); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()); };
+  const PALETTE = [0x6b8fd6, 0xd6866b, 0x6bb38f, 0xd6ad5c, 0x9a7fd1, 0x5daec9, 0xc9739e, 0x7a9a68, 0xbd8a5c, 0x8e9db5];
+  const state = {
+    entries: [], selectedId: null, nextId: 1,
+    base: '', baseName: '', scan: null, loading: 0, exporting: false,
+    picker: { selected: new Set(), files: [], query: '', kind: 'all' },
+    lastExport: null,
+  };
+
+  // ------------------------------------------------------------------ scene
+  const viewport = $('viewport');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.domElement.tabIndex = 0;
+  viewport.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 60000);
+  camera.position.set(170, 145, 210);
+  camera.lookAt(0, 0, 0);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x93a6c4, 2.0));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+  keyLight.position.set(160, 260, 190);
+  scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xdfe9ff, 1.1);
+  fillLight.position.set(-220, 120, -180);
+  scene.add(fillLight);
+  const rimLight = new THREE.DirectionalLight(0xffffff, 0.6);
+  rimLight.position.set(0, -160, -220);
+  scene.add(rimLight);
+
+  const grid = new THREE.GridHelper(2000, 100, 0xaab8cd, 0xd7e0ec);
+  grid.position.y = 0;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.62;
+  grid.material.depthWrite = false;
+  scene.add(grid);
+  const axes = new THREE.AxesHelper(55);
+  axes.position.y = 0.05;
+  axes.material.depthTest = false;
+  axes.renderOrder = 1;
+  scene.add(axes);
+
+  const orbit = new OrbitControls(camera, renderer.domElement);
+  orbit.enableDamping = true;
+  orbit.dampingFactor = 0.085;
+  orbit.rotateSpeed = 0.85;
+  orbit.zoomSpeed = 0.9;
+  orbit.panSpeed = 0.85;
+  orbit.screenSpacePanning = true;
+  orbit.target.set(0, 0, 0);
+
+  const transform = new TransformControls(camera, renderer.domElement);
+  transform.setSize(0.72);
+  transform.setMode('translate');
+  transform.setTranslationSnap(1);
+  transform.setRotationSnap(THREE.MathUtils.degToRad(15));
+  scene.add(transform.getHelper());
+  transform.addEventListener('dragging-changed', (ev) => {
+    orbit.enabled = !ev.value;
+    if (!ev.value) syncPropsFromEntry(getSelected(), true);
+  });
+  transform.addEventListener('objectChange', () => {
+    const entry = getSelected();
+    if (!entry) return;
+    syncPropsFromEntry(entry, true);
+    refreshSelBox();
+    updateStatusLine(entry);
+  });
+
+  const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xff9f1c);
+  selBox.material.depthTest = false;
+  selBox.material.transparent = true;
+  selBox.material.opacity = 0.95;
+  selBox.renderOrder = 20;
+  selBox.visible = false;
+  scene.add(selBox);
+
+  function resizeRenderer() {
+    if (window.__demo && window.__demo.isActive && window.__demo.isActive()) return;
+    const w = Math.max(1, viewport.clientWidth);
+    const h = Math.max(1, viewport.clientHeight);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resizeRenderer).observe(viewport);
+  resizeRenderer();
+
+  let lastFrame = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    if (window.__demo && window.__demo.isActive && window.__demo.isActive()) return;
+    if (document.hidden) return;
+    orbit.update();
+    if (state.selectedId != null) refreshSelBox();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // ------------------------------------------------------------------ helpers
+  function getSelected() {
+    return state.entries.find((e) => e.id === state.selectedId) || null;
+  }
+  function colorHex(c) { return '#' + Number(c).toString(16).padStart(6, '0'); }
+  function entryFromObject(o) {
+    let cur = o;
+    while (cur) {
+      if (cur.userData && cur.userData.entryId != null) {
+        return state.entries.find((e) => e.id === cur.userData.entryId) || null;
+      }
+      cur = cur.parent;
+    }
+    return null;
+  }
+  async function readError(res) {
+    const text = await res.text().catch(() => '');
+    try { const j = JSON.parse(text); if (j && j.error) return j.error; } catch (_) {}
+    return text || ('HTTP ' + res.status);
+  }
+  function countTriangles(obj) {
+    let tris = 0;
+    obj.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      const g = o.geometry;
+      let n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
+      n = Math.floor(n / 3);
+      if (o.isInstancedMesh) n *= (o.count || 1);
+      tris += n;
+    });
+    return tris;
+  }
+  function showToast(text, ms = 3200) {
+    const el = $('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), ms);
+  }
+  function showStatus(text, isError, ms = 0) {
+    const el = $('statusBar');
+    el.textContent = text || '';
+    el.classList.toggle('err', !!isError);
+    el.classList.toggle('show', !!text);
+    clearTimeout(showStatus._t);
+    if (text && ms > 0) showStatus._t = setTimeout(() => el.classList.remove('show'), ms);
+  }
+  function updateStatusLine(entry) {
+    if (!entry) { $('statusBar').classList.remove('show'); return; }
+    const p = entry.root.position;
+    const r = entry.root.rotation;
+    showStatus('选中：' + entry.name + '\n位置 (mm)：X ' + fmt(p.x) + '  Y ' + fmt(p.y) + '  Z ' + fmt(p.z) + '　旋转 (°)：X ' + fmt(THREE.MathUtils.radToDeg(r.x), 1) + '  Y ' + fmt(THREE.MathUtils.radToDeg(r.y), 1) + '  Z ' + fmt(THREE.MathUtils.radToDeg(r.z), 1), false, 0);
+  }
+  function setLoading(show, text) {
+    $('loadingCover').classList.toggle('hidden', !show);
+    if (text) $('loadingText').textContent = text;
+  }
+  function setDirLabel(base) {
+    state.base = base || '';
+    state.baseName = (base || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || base || '';
+    $('dirLine').textContent = base || '';
+    $('dirLine').title = base || '';
+  }
+
+  // ------------------------------------------------------------------ selection
+  function selectEntry(id) {
+    let entry = state.entries.find((e) => e.id === id) || null;
+    if (entry && !entry.visible) entry = null;
+    state.selectedId = entry ? entry.id : null;
+    if (entry) {
+      transform.attach(entry.root);
+    } else {
+      transform.detach();
+    }
+    refreshSelBox();
+    renderPartList();
+    renderProps();
+    updateStatusLine(entry);
+  }
+  function deselect() {
+    if (state.selectedId == null && !transform.object) return;
+    state.selectedId = null;
+    transform.detach();
+    selBox.visible = false;
+    renderPartList();
+    renderProps();
+    $('statusBar').classList.remove('show');
+  }
+  function refreshSelBox() {
+    const entry = getSelected();
+    if (!entry) { selBox.visible = false; return; }
+    entry.root.updateMatrixWorld(true);
+    selBox.box.setFromObject(entry.root);
+    const visible = entry.visible && !selBox.box.isEmpty();
+    selBox.visible = visible;
+  }
+
+  // ------------------------------------------------------------------ part list & props
+  function renderPartList() {
+    const box = $('partList');
+    $('partCount').textContent = String(state.entries.length);
+    if (!state.entries.length) {
+      box.innerHTML = '<div class="empty">还没有添加零件。点上方「添加零件」或右上角「添加零件」按钮，从当前目录多选 SLDPRT / SLDASM / STEP。</div>';
+      return;
+    }
+    box.innerHTML = state.entries.map((e) => {
+      const sel = e.id === state.selectedId ? ' sel' : '';
+      const hidden = e.visible ? '' : ' style="opacity:.55"';
+      return '<div class="part-row' + sel + '" data-id="' + e.id + '" title="' + esc(e.rel) + '"' + hidden + '>' +
+        '<span class="dot" style="background:' + colorHex(e.color) + '"></span>' +
+        '<div class="part-main"><div class="part-name">' + esc(e.name) + '</div>' +
+        '<div class="part-sub">' + entryKindLabel(e.kind) + ' · ' + Number(e.tris).toLocaleString() + ' 三角面 · ' + (e.source === 'savedMesh' ? '显示网格' : '转换模型') + '</div></div>' +
+        '<button class="icon-btn" data-act="vis" title="' + (e.visible ? '隐藏' : '显示') + '">' + (e.visible ? '隐' : '显') + '</button>' +
+        '<button class="icon-btn" data-act="del" title="移除">✕</button>' +
+        '</div>';
+    }).join('');
+  }
+  $('partList').addEventListener('click', (ev) => {
+    const row = ev.target.closest('.part-row');
+    if (!row) return;
+    const id = Number(row.dataset.id);
+    const entry = state.entries.find((e) => e.id === id);
+    if (!entry) return;
+    const actBtn = ev.target.closest('[data-act]');
+    if (actBtn) {
+      const act = actBtn.dataset.act;
+      if (act === 'del') removeEntry(entry);
+      else if (act === 'vis') {
+        entry.visible = !entry.visible;
+        entry.root.visible = entry.visible;
+        if (!entry.visible && state.selectedId === entry.id) deselect();
+        renderPartList();
+      }
+      return;
+    }
+    selectEntry(id);
+  });
+
+  function renderProps() {
+    const entry = getSelected();
+    $('propsEmpty').classList.toggle('hidden', !!entry);
+    $('propsBody').classList.toggle('hidden', !entry);
+    if (!entry) return;
+    $('selName').textContent = entry.name;
+    $('selSub').textContent = entryKindLabel(entry.kind) + ' · 相对路径：' + entry.rel;
+    syncPropsFromEntry(entry, true);
+  }
+  function syncPropsFromEntry(entry, force) {
+    if (!entry) return;
+    const active = document.activeElement;
+    const fields = [
+      ['posX', entry.root.position.x, 2], ['posY', entry.root.position.y, 2], ['posZ', entry.root.position.z, 2],
+      ['rotX', THREE.MathUtils.radToDeg(entry.root.rotation.x), 1],
+      ['rotY', THREE.MathUtils.radToDeg(entry.root.rotation.y), 1],
+      ['rotZ', THREE.MathUtils.radToDeg(entry.root.rotation.z), 1],
+    ];
+    for (const [id, val, d] of fields) {
+      const el = $(id);
+      if (force || active !== el) el.value = fmt(val, d);
+    }
+  }
+  function applyPropsFromInputs() {
+    const entry = getSelected();
+    if (!entry) return;
+    entry.root.position.set(
+      clampNum($('posX').value, entry.root.position.x),
+      clampNum($('posY').value, entry.root.position.y),
+      clampNum($('posZ').value, entry.root.position.z)
+    );
+    entry.root.rotation.order = 'XYZ';
+    entry.root.rotation.set(
+      THREE.MathUtils.degToRad(clampNum($('rotX').value, 0)),
+      THREE.MathUtils.degToRad(clampNum($('rotY').value, 0)),
+      THREE.MathUtils.degToRad(clampNum($('rotZ').value, 0))
+    );
+    entry.root.updateMatrixWorld(true);
+    refreshSelBox();
+    syncPropsFromEntry(entry, true);
+    updateStatusLine(entry);
+  }
+  ['posX','posY','posZ','rotX','rotY','rotZ'].forEach((id) => {
+    $(id).addEventListener('change', applyPropsFromInputs);
+    $(id).addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); $(id).blur(); } });
+  });
+  function groundSelected() {
+    const entry = getSelected();
+    if (!entry) return;
+    entry.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(entry.root);
+    if (!box.isEmpty()) entry.root.position.y -= box.min.y;
+    entry.root.updateMatrixWorld(true);
+    refreshSelBox(); syncPropsFromEntry(entry, true); updateStatusLine(entry);
+  }
+  function originSelected() {
+    const entry = getSelected();
+    if (!entry) return;
+    entry.root.position.set(0, 0, 0);
+    entry.root.updateMatrixWorld(true);
+    refreshSelBox(); syncPropsFromEntry(entry, true); updateStatusLine(entry);
+  }
+  function zeroRotSelected() {
+    const entry = getSelected();
+    if (!entry) return;
+    entry.root.rotation.set(0, 0, 0);
+    entry.root.updateMatrixWorld(true);
+    refreshSelBox(); syncPropsFromEntry(entry, true); updateStatusLine(entry);
+  }
+  $('groundBtn').addEventListener('click', groundSelected);
+  $('originBtn').addEventListener('click', originSelected);
+  $('zeroRotBtn').addEventListener('click', zeroRotSelected);
+  $('focusSelBtn').addEventListener('click', focusSelected);
+  $('removeSelBtn').addEventListener('click', () => { const e = getSelected(); if (e) removeEntry(e); });
+
+  function removeEntry(entry) {
+    const idx = state.entries.indexOf(entry);
+    if (idx < 0) return;
+    if (state.selectedId === entry.id) {
+      state.selectedId = null;
+      transform.detach();
+      selBox.visible = false;
+    }
+    scene.remove(entry.root);
+    if (entry.material && typeof entry.material.dispose === 'function') entry.material.dispose();
+    state.entries.splice(idx, 1);
+    renderPartList();
+    renderProps();
+    if (!state.entries.length) $('statusBar').classList.remove('show');
+    else if (state.selectedId == null) $('statusBar').classList.remove('show');
+  }
+  function clearAll(skipConfirm) {
+    if (!skipConfirm && state.entries.length && !window.confirm('确定清空装配台上的 ' + state.entries.length + ' 个零件吗？')) return;
+    transform.detach();
+    state.selectedId = null;
+    selBox.visible = false;
+    for (const e of state.entries) {
+      scene.remove(e.root);
+      if (e.material && typeof e.material.dispose === 'function') e.material.dispose();
+    }
+    state.entries = [];
+    renderPartList();
+    renderProps();
+    $('statusBar').classList.remove('show');
+  }
+  $('clearBtn').addEventListener('click', () => clearAll(false));
+
+  // ------------------------------------------------------------------ camera
+  function fitAll() {
+    const box = new THREE.Box3();
+    const tmp = new THREE.Box3();
+    let any = false;
+    for (const e of state.entries) {
+      if (!e.visible) continue;
+      e.root.updateMatrixWorld(true);
+      tmp.setFromObject(e.root);
+      if (tmp.isEmpty()) continue;
+      box.union(tmp);
+      any = true;
+    }
+    if (!any) {
+      camera.position.set(170, 145, 210);
+      orbit.target.set(0, 0, 0);
+      camera.near = 0.1; camera.far = 60000;
+      camera.updateProjectionMatrix();
+      orbit.update();
+      return;
+    }
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const radius = Math.max(size.length() * 0.5, 8);
+    const fov = THREE.MathUtils.degToRad(camera.fov);
+    const dist = radius / Math.sin(fov / 2) * 1.12;
+    const dir = new THREE.Vector3(0.9, 0.7, 1.15).normalize();
+    camera.position.copy(center).addScaledVector(dir, dist);
+    camera.near = Math.max(dist / 120, 0.05);
+    camera.far = Math.max(dist * 30, 2000);
+    camera.updateProjectionMatrix();
+    orbit.target.copy(center);
+    orbit.minDistance = Math.max(radius * 0.05, 0.5);
+    orbit.maxDistance = Math.max(dist * 12, 2000);
+    orbit.update();
+  }
+  function focusSelected() {
+    const entry = getSelected();
+    if (!entry) { showToast('请先选中一个零件'); return; }
+    entry.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(entry.root);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const radius = Math.max(size.length() * 0.5, 5);
+    const dir = camera.position.clone().sub(orbit.target);
+    if (dir.lengthSq() < 1e-6) dir.set(0.9, 0.7, 1.15);
+    dir.normalize();
+    const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.3;
+    camera.position.copy(center).addScaledVector(dir, dist);
+    camera.near = Math.max(dist / 120, 0.05);
+    camera.far = Math.max(dist * 30, 2000);
+    camera.updateProjectionMatrix();
+    orbit.target.copy(center);
+    orbit.update();
+  }
+  function resetView() { fitAll(); }
+  $('fitBtn').addEventListener('click', fitAll);
+  $('focusBtn').addEventListener('click', focusSelected);
+
+  // ------------------------------------------------------------------ picking (click select)
+  let pointerDown = null;
+  renderer.domElement.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    if (transform.dragging || transform.axis) { pointerDown = null; return; }
+    pointerDown = { x: ev.clientX, y: ev.clientY };
+  });
+  renderer.domElement.addEventListener('pointerup', (ev) => {
+    if (ev.button !== 0 || !pointerDown) { pointerDown = null; return; }
+    const dx = ev.clientX - pointerDown.x, dy = ev.clientY - pointerDown.y;
+    pointerDown = null;
+    if (transform.dragging || transform.axis || Math.hypot(dx, dy) > 5) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    const mouse = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(mouse, camera);
+    const roots = state.entries.filter((e) => e.visible).map((e) => e.root);
+    const hits = roots.length ? ray.intersectObjects(roots, true) : [];
+    if (hits.length) {
+      const entry = entryFromObject(hits[0].object);
+      if (entry) selectEntry(entry.id);
+    } else {
+      deselect();
+    }
+  });
+
+  // ------------------------------------------------------------------ HUD bindings
+  $('modeSeg').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-mode]');
+    if (!btn) return;
+    setMode(btn.dataset.mode);
+  });
+  function setMode(mode) {
+    transform.setMode(mode);
+    document.querySelectorAll('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  }
+  $('snapChk').addEventListener('change', applySnap);
+  $('snapSel').addEventListener('change', applySnap);
+  $('localChk').addEventListener('change', applySpace);
+  function applySnap() {
+    const on = $('snapChk').checked;
+    const step = clampNum($('snapSel').value, 1);
+    transform.setTranslationSnap(on ? step : null);
+    transform.setRotationSnap(on ? THREE.MathUtils.degToRad(15) : null);
+  }
+  function applySpace() {
+    transform.setSpace($('localChk').checked ? 'local' : 'world');
+  }
+  applySnap(); applySpace();
+
+  // ------------------------------------------------------------------ loading parts
+  function makeMaterial(color, flat) {
+    return new THREE.MeshStandardMaterial({
+      color, metalness: 0.22, roughness: 0.55, side: THREE.DoubleSide, flatShading: !!flat,
+    });
+  }
+  async function loadRawGeometry(rel) {
+    const res = await fetch('/api/mesh?rel=' + encodeURIComponent(rel), { cache: 'no-store' });
+    if (!res.ok) throw new Error(await readError(res));
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength < 8) throw new Error('显示网格数据为空');
+    const dv = new DataView(buf);
+    const hlen = dv.getUint32(0, true);
+    if (hlen < 2 || 4 + hlen > buf.byteLength) throw new Error('显示网格头不完整');
+    const header = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(buf, 4, hlen)).replace(/\0+$/g, '').trim());
+    const off = 4 + hlen;
+    const vb = header.vertices * 12, ib = header.triangles * 12;
+    if (buf.byteLength < off + vb + ib) throw new Error('显示网格数据不完整');
+    const pos = new Float32Array(buf.slice(off, off + vb));
+    const idx = new Uint32Array(buf.slice(off + vb, off + vb + ib));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.computeVertexNormals();
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8399bb }));
+    mesh.name = 'saved-mesh';
+    return { object: mesh, tris: header.triangles, source: 'savedMesh' };
+  }
+  let gltfLoader = null;
+  function getGltfLoader() {
+    if (!gltfLoader) {
+      gltfLoader = new GLTFLoader();
+      if (MeshoptDecoder) gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+    }
+    return gltfLoader;
+  }
+  async function loadGlbObject(rel) {
+    const res = await fetch('/api/glb?rel=' + encodeURIComponent(rel), { cache: 'no-store' });
+    if (!res.ok) throw new Error(await readError(res));
+    const buf = await res.arrayBuffer();
+    let gltf;
+    try {
+      gltf = await getGltfLoader().parseAsync(buf, '');
+    } catch (err) {
+      throw new Error('GLB 解析失败：' + (err && err.message ? err.message : err));
+    }
+    const obj = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+    if (!obj) throw new Error('GLB 中没有可显示的场景');
+    let tris = 0;
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = o.geometry;
+      let n = g && g.index ? g.index.count : (g && g.attributes.position ? g.attributes.position.count : 0);
+      n = Math.floor(n / 3);
+      if (o.isInstancedMesh) n *= (o.count || 1);
+      tris += n;
+    });
+    return { object: obj, tris, source: 'glb' };
+  }
+
+  async function addPart(f, opts = {}) {
+    const rel = f.rel;
+    const name = f.name || rel.split('/').pop();
+    if (!rel) throw new Error('缺少文件路径');
+    const infoRes = await fetch('/api/info?rel=' + encodeURIComponent(rel), { cache: 'no-store' });
+    if (!infoRes.ok) throw new Error(await readError(infoRes));
+    const info = await infoRes.json();
+    if (info.encrypted || info.kind === 'encrypted') throw new Error('这是企业透明加密文件，无法导入；请先在授权环境另存为未加密的 SLDPRT / SLDASM');
+    if (info.kind !== 'model') throw new Error('不是可导入的零件、装配体或 STEP 模型');
+    let loaded;
+    if (info.savedMesh) {
+      loaded = await loadRawGeometry(rel);
+    } else {
+      loaded = await loadGlbObject(rel);
+    }
+    const color = PALETTE[(state.nextId - 1) % PALETTE.length];
+    const flat = loaded.source === 'savedMesh';
+    const material = makeMaterial(color, flat);
+    const obj = loaded.object;
+    let meshes = 0;
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      meshes++;
+      o.material = material;
+      o.frustumCulled = false;
+      if (loaded.source === 'savedMesh' && o.geometry) {
+        if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+      }
+    });
+    if (!meshes) throw new Error('模型没有可显示的三角网格');
+    obj.updateMatrixWorld(true);
+    const holder = new THREE.Group();
+    holder.add(obj);
+    if (loaded.source === 'glb') holder.scale.setScalar(1000); // glTF 标准单位是米，这里统一到毫米
+    holder.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(holder);
+    if (box.isEmpty()) throw new Error('模型没有可显示的几何');
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const inner = new THREE.Group();
+    inner.add(holder);
+    inner.position.copy(center).multiplyScalar(-1);
+    const root = new THREE.Group();
+    root.add(inner);
+    root.name = name;
+
+    // 自动排放位置：放在已有零件右侧，底部落在 y=0 地面上
+    if (opts.position && opts.position.length === 3) {
+      root.position.fromArray(opts.position);
+    } else {
+      let maxX = -Infinity;
+      const tmp = new THREE.Box3();
+      for (const e of state.entries) {
+        if (!e.visible) continue;
+        e.root.updateMatrixWorld(true);
+        tmp.setFromObject(e.root);
+        if (!tmp.isEmpty()) maxX = Math.max(maxX, tmp.max.x);
+      }
+      const gap = Math.max(10, Math.min(30, size.x * 0.15));
+      const x = Number.isFinite(maxX) ? maxX + gap + size.x / 2 : 0;
+      root.position.set(x, size.y / 2, 0);
+    }
+    if (opts.quaternion && opts.quaternion.length === 4) {
+      root.quaternion.fromArray(opts.quaternion);
+    }
+    if (opts.visible === false) {
+      root.visible = false;
+    }
+    const entry = {
+      id: state.nextId++, rel, name,
+      kind: (f.kind === 'assembly' || String(name).toLowerCase().endsWith('.sldasm')) ? 'assembly' : ((f.kind === 'cad' || /\.(step|stp)$/i.test(name)) ? 'step' : 'part'),
+      source: loaded.source, tris: loaded.tris, color, material, root, size, center: center.clone(), visible: opts.visible !== false,
+    };
+    root.userData.entryId = entry.id;
+    root.traverse((o) => { o.userData.entryId = entry.id; });
+    scene.add(root);
+    state.entries.push(entry);
+    return entry;
+  }
+
+  async function addFiles(files, options = {}) {
+    files = (files || []).filter(Boolean);
+    if (!files.length) return;
+    state.loading++;
+    const local = { total: files.length, done: 0, ok: 0, fail: [], active: new Map() };
+    function updateLoadingProgress() {
+      const running = Array.from(local.active.values());
+      setLoading(true, '正在加载 ' + local.done + '/' + local.total + (running.length ? ' · 进行中：' + running.join('、') : ' …'));
+    }
+    updateLoadingProgress();
+    const queue = files.slice();
+    const added = [];
+    let qi = 0;
+    async function worker() {
+      while (true) {
+        const idx = qi++;
+        if (idx >= queue.length) break;
+        const f = queue[idx];
+        const label = f.name || f.rel;
+        local.active.set(idx, label);
+        updateLoadingProgress();
+        try {
+          const entry = await addPart(f, f.layout || {});
+          added.push(entry);
+          local.ok++;
+        } catch (err) {
+          local.fail.push({ name: label, error: (err && err.message) ? err.message : String(err) });
+        }
+        local.active.delete(idx);
+        local.done++;
+        updateLoadingProgress();
+      }
+    }
+    const n = Math.min(2, queue.length);
+    await Promise.all(Array.from({ length: n }, () => worker()));
+    state.loading = Math.max(0, state.loading - 1);
+    if (state.loading === 0) setLoading(false);
+    renderPartList();
+    if (added.length) {
+      selectEntry(added[0].id);
+      fitAll();
+    }
+    if (local.fail.length) {
+      const msg = '加载完成：成功 ' + local.ok + ' 个，失败 ' + local.fail.length + ' 个。\n' + local.fail.map((x) => '· ' + x.name + '：' + x.error).join('\n');
+      showStatus(msg, true, 15000);
+      showToast('有 ' + local.fail.length + ' 个零件加载失败，详情见下方状态条', 5000);
+      console.warn('[assembly] load failures', local.fail);
+    } else if (added.length) {
+      showToast('已添加 ' + added.length + ' 个零件，可在左侧选中后拖动装配', 3500);
+      showStatus('已添加 ' + added.length + ' 个零件。点击模型选中；拖动箭头/圆环调整位置和旋转。', false, 6000);
+    }
+  }
+  function setLoadingText(text) {
+    $('loadingText').textContent = text;
+  }
+
+  // ------------------------------------------------------------------ picker modal
+  async function refreshScan() {
+    const res = await fetch('/api/scan', { cache: 'no-store' });
+    if (!res.ok) throw new Error(await readError(res));
+    const data = await res.json();
+    state.scan = data;
+    setDirLabel(data.base);
+    return data;
+  }
+  function isModelFile(f) { return f && (f.kind === 'part' || f.kind === 'assembly' || f.kind === 'cad'); }
+  function kindLabel(f) { return f && f.kind === 'cad' ? 'STEP 模型' : (f && f.kind === 'assembly' ? '装配体' : '零件'); }
+  function entryKindLabel(k) { return k === 'assembly' ? '装配体' : (k === 'step' ? 'STEP 模型' : '零件'); }
+  async function openPicker() {
+    $('pickerModal').classList.remove('hidden');
+    $('pickerList').innerHTML = '<div class="empty" style="padding:20px">正在读取当前目录…</div>';
+    try {
+      const data = await refreshScan();
+      state.picker.files = (data.files || []).filter(isModelFile);
+      state.picker.selected = new Set();
+      state.picker.query = '';
+      state.picker.kind = 'all';
+      $('pickerSearch').value = '';
+      $('pickerKind').value = 'all';
+      renderPickerList();
+      $('pickerSearch').focus();
+    } catch (err) {
+      $('pickerList').innerHTML = '<div class="empty" style="padding:20px;color:#c02626">读取目录失败：' + esc(err.message || err) + '</div>';
+    }
+  }
+  function closePicker() {
+    $('pickerModal').classList.add('hidden');
+  }
+  function renderPickerList() {
+    const list = $('pickerList');
+    const files = state.picker.files || [];
+    const q = state.picker.query.trim().toLowerCase();
+    const kind = state.picker.kind;
+    const usable = files.filter((f) => !f.encrypted).length;
+    $('pickerHint').textContent = '当前目录共 ' + files.length + ' 个模型（' + usable + ' 个可导入，' + (files.length - usable) + ' 个已加密不可导入）。可一次多选。';
+    const shown = files.filter((f) => {
+      if (kind === 'part' && f.kind !== 'part') return false;
+      if (kind === 'assembly' && f.kind !== 'assembly') return false;
+      if (kind === 'cad' && f.kind !== 'cad') return false;
+      if (kind === 'usable' && f.encrypted) return false;
+      if (q && !(f.name + ' ' + f.rel).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (!shown.length) {
+      list.innerHTML = '<div class="empty" style="padding:20px">没有匹配的模型文件。</div>';
+    } else {
+      list.innerHTML = shown.map((f) => {
+        const checked = state.picker.selected.has(f.rel) && !f.encrypted;
+        return '<div class="pick-row' + (f.encrypted ? ' disabled' : '') + '" data-rel="' + esc(f.rel) + '">' +
+          '<input type="checkbox" data-rel="' + esc(f.rel) + '"' + (checked ? ' checked' : '') + (f.encrypted ? ' disabled' : '') + '>' +
+          '<div class="pick-main"><div class="pick-name">' + esc(f.name) + '</div>' +
+          '<div class="pick-sub">' + esc(f.folderPath || '根目录') + ' · ' + (f.size ? (f.size / 1024).toFixed(1) + ' KB' : '') + (f.encrypted ? ' · 企业加密，无法导入' : ' · ' + kindLabel(f)) + '</div></div>' +
+          '<span class="badge ' + (f.encrypted ? 'enc' : (f.kind === 'assembly' ? 'assembly' : 'part')) + '">' + (f.encrypted ? '已加密' : kindLabel(f)) + '</span>' +
+          '</div>';
+      }).join('');
+    }
+    updatePickerFooter();
+  }
+  function updatePickerFooter() {
+    const n = state.picker.selected.size;
+    $('pickerCount').textContent = '已选 ' + n + ' 个';
+    $('pickerAddBtn').disabled = n === 0;
+  }
+  $('pickerList').addEventListener('change', (ev) => {
+    const cb = ev.target.closest('input[type=checkbox][data-rel]');
+    if (!cb) return;
+    if (cb.disabled) { cb.checked = false; return; }
+    if (cb.checked) state.picker.selected.add(cb.dataset.rel);
+    else state.picker.selected.delete(cb.dataset.rel);
+    updatePickerFooter();
+  });
+  $('pickerList').addEventListener('click', (ev) => {
+    if (ev.target.closest('input[type=checkbox]') || ev.target.closest('button')) return;
+    const row = ev.target.closest('.pick-row');
+    if (!row || row.classList.contains('disabled')) return;
+    const cb = row.querySelector('input[type=checkbox]');
+    if (!cb || cb.disabled) return;
+    cb.checked = !cb.checked;
+    cb.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  $('pickerSearch').addEventListener('input', () => { state.picker.query = $('pickerSearch').value; renderPickerList(); });
+  $('pickerKind').addEventListener('change', () => { state.picker.kind = $('pickerKind').value; renderPickerList(); });
+  $('pickerAllBtn').addEventListener('click', () => {
+    const q = state.picker.query.trim().toLowerCase();
+    const kind = state.picker.kind;
+    const shownUsable = state.picker.files.filter((f) => {
+      if (f.encrypted) return false;
+      if (kind === 'part' && f.kind !== 'part') return false;
+      if (kind === 'assembly' && f.kind !== 'assembly') return false;
+      if (kind === 'cad' && f.kind !== 'cad') return false;
+      if (q && !(f.name + ' ' + f.rel).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const allChosen = shownUsable.length > 0 && shownUsable.every((f) => state.picker.selected.has(f.rel));
+    for (const f of shownUsable) {
+      if (allChosen) state.picker.selected.delete(f.rel);
+      else state.picker.selected.add(f.rel);
+    }
+    renderPickerList();
+  });
+  $('pickerAddBtn').addEventListener('click', () => {
+    const chosen = state.picker.files
+      .filter((f) => state.picker.selected.has(f.rel) && !f.encrypted)
+      .map((f) => ({ rel: f.rel, name: f.name, kind: f.kind }));
+    if (!chosen.length) return;
+    closePicker();
+    addFiles(chosen);
+  });
+  $('pickerCloseBtn').addEventListener('click', closePicker);
+  $('pickerCancelBtn').addEventListener('click', closePicker);
+  $('pickerModal').addEventListener('click', (ev) => { if (ev.target === $('pickerModal')) closePicker(); });
+  $('addBtn').addEventListener('click', openPicker);
+
+  // ------------------------------------------------------------------ export
+  function stampName(prefix) { return prefix + '_' + stamp(); }
+  function buildExportRoot(scaleToMeters) {
+    const root = new THREE.Group();
+    root.name = 'Assembly';
+    if (scaleToMeters) root.scale.setScalar(0.001);
+    let count = 0;
+    for (const e of state.entries) {
+      if (!e.visible) continue;
+      const clone = e.root.clone(true);
+      clone.traverse((o) => { o.userData = {}; });
+      clone.name = e.name.replace(/\.[^.]+$/, '') || e.name;
+      root.add(clone);
+      count++;
+    }
+    root.updateMatrixWorld(true);
+    return { root, count };
+  }
+  async function uploadExport(blob, fmt, name) {
+    const res = await fetch('/api/assembly/export?format=' + encodeURIComponent(fmt) + '&name=' + encodeURIComponent(name), {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob,
+    });
+    const text = await res.text();
+    let j = null;
+    try { j = JSON.parse(text); } catch (_) {}
+    if (!res.ok || !j || !j.ok) throw new Error((j && j.error) ? j.error : ('HTTP ' + res.status));
+    return j;
+  }
+  function showExportResult(j) {
+    state.lastExport = j;
+    $('exportEmpty').classList.add('hidden');
+    $('exportInfo').classList.remove('hidden');
+    $('exportPath').textContent = j.path + '（' + (j.bytes ? (j.bytes / 1024).toFixed(1) + ' KB' : '') + '）';
+  }
+  async function exportAssembly(fmt, customName) {
+    if (!state.entries.filter((e) => e.visible).length) { showToast('还没有可导出的零件，请先添加零件'); return null; }
+    if (state.exporting) return null;
+    state.exporting = true;
+    $('exportGlbBtn').disabled = true; $('exportStlBtn').disabled = true; $('exportStepBtn').disabled = true;
+    try {
+      let blob, defaultName, mime;
+      if (fmt === 'glb') {
+        setLoading(true, '正在生成 GLB 装配文件…');
+        const { root, count } = buildExportRoot(true);
+        const exporter = new GLTFExporter();
+        const buf = await exporter.parseAsync(root, { binary: true, onlyVisible: true, trs: true });
+        blob = new Blob([buf], { type: 'model/gltf-binary' });
+        defaultName = customName || stampName('装配'); mime = 'model/gltf-binary';
+        if (count === 0) throw new Error('没有可见零件');
+      } else if (fmt === 'stl') {
+        setLoading(true, '正在生成 STL 网格…');
+        const { root } = buildExportRoot(false);
+        const exporter = new STLExporter();
+        const data = exporter.parse(root, { binary: true });
+        const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        blob = new Blob([bytes], { type: 'application/octet-stream' });
+        defaultName = customName || stampName('装配'); mime = 'application/octet-stream';
+      } else if (fmt === 'step') {
+        const visible = state.entries.filter((e) => e.visible);
+        const bad = visible.filter((e) => e.kind === 'assembly' || /\.sldasm$/i.test(e.rel) || !/\.(sldprt|step|stp)$/i.test(e.rel));
+        if (bad.length) {
+          throw new Error('STEP 装配导出只支持单个 SLDPRT 或 STEP 模型；请移除 SLDASM/其他类型 ' + bad.map((e) => e.name).join('、') + '，或改用 GLB / STL 导出');
+        }
+        setLoading(true, '正在转换并生成 STEP 装配文件（需要转换每个零件，请稍候）…');
+        const nm = customName || stampName('装配');
+        const payload = {
+          name: nm,
+          parts: visible.map((e) => ({
+            rel: e.rel, name: e.name, kind: e.kind,
+            position: e.root.position.toArray(),
+            quaternion: e.root.quaternion.toArray(),
+            center: e.center ? e.center.toArray() : [0, 0, 0],
+          })),
+        };
+        blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        defaultName = nm; mime = 'application/json';
+      } else {
+        throw new Error('未知导出格式');
+      }
+      setLoading(true, fmt === 'step' ? '正在生成 STEP 并保存到 _装配输出…' : '正在保存到 _装配输出…');
+      const j = await uploadExport(blob, fmt, defaultName);
+      showExportResult(j);
+      showToast('已导出未加密文件：' + j.path, 4500);
+      showStatus('已导出 ' + fmt.toUpperCase() + '：' + j.path, false, 8000);
+      return j;
+    } catch (err) {
+      const msg = (err && err.message) ? err.message : String(err);
+      showToast('导出失败：' + msg, 6000);
+      showStatus('导出失败：' + msg, true, 15000);
+      return null;
+    } finally {
+      state.exporting = false;
+      $('exportGlbBtn').disabled = false; $('exportStlBtn').disabled = false; $('exportStepBtn').disabled = false;
+      if (state.loading === 0) setLoading(false);
+    }
+  }
+  $('exportGlbBtn').addEventListener('click', () => exportAssembly('glb'));
+  $('exportStlBtn').addEventListener('click', () => exportAssembly('stl'));
+  $('exportStepBtn').addEventListener('click', () => exportAssembly('step'));
+  $('revealExportBtn').addEventListener('click', async () => {
+    const j = state.lastExport;
+    if (!j) return;
+    try {
+      const res = await fetch('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rel: j.rel }) });
+      if (!res.ok) throw new Error(await readError(res));
+    } catch (err) { showToast('打开目录失败：' + (err.message || err), 4000); }
+  });
+  $('copyExportBtn').addEventListener('click', async () => {
+    const j = state.lastExport;
+    if (!j) return;
+    try { await navigator.clipboard.writeText(j.path); showToast('路径已复制'); }
+    catch (_) { showToast('复制失败，请手动选择路径'); }
+  });
+
+  // ------------------------------------------------------------------ layout save/load
+  function exportLayoutJson() {
+    return {
+      version: 1, app: 'sld-preview-assembly', savedAt: new Date().toISOString(), base: state.base, baseName: state.baseName,
+      parts: state.entries.map((e) => ({
+        rel: e.rel, name: e.name, position: e.root.position.toArray(),
+        quaternion: e.root.quaternion.toArray(),
+        center: e.center ? e.center.toArray() : [0, 0, 0], visible: e.visible,
+      })),
+    };
+  }
+  $('saveLayoutBtn').addEventListener('click', async () => {
+    if (!state.entries.length) { showToast('还没有零件可保存'); return; }
+    try {
+      const json = JSON.stringify(exportLayoutJson(), null, 2);
+      setLoading(true, '正在保存布局…');
+      const j = await uploadExport(new Blob([json], { type: 'application/json' }), 'json', stampName('装配布局'));
+      showExportResult(j);
+      showToast('布局已保存：' + j.path, 4500);
+    } catch (err) {
+      showToast('保存布局失败：' + (err.message || err), 5000);
+    } finally { if (state.loading === 0) setLoading(false); }
+  });
+  $('loadLayoutInput').addEventListener('change', async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!data || !Array.isArray(data.parts)) throw new Error('不是有效的装配布局 JSON');
+      // 布局与当前工作目录不一致时，自动切回保存布局时的目录。
+      // 旧版布局只保存了 baseName，此时按当前目录的同级目录推断（例如 STEP输出 → 新版模型3D-2）。
+      const normDir = (p) => String(p || '').replace(/[\\/]+$/, '').replace(/\//g, '\\').toLowerCase();
+      const savedBase = typeof data.base === 'string' ? data.base.trim() : '';
+      const savedName = String(data.baseName || '').trim();
+      let targetDir = '';
+      if (savedBase && normDir(savedBase) !== normDir(state.base)) {
+        targetDir = savedBase;
+      } else if (!savedBase && savedName && savedName !== state.baseName) {
+        const parent = String(state.base || '').replace(/[\\/][^\\/]+[\\/]?$/, '');
+        targetDir = (parent ? parent + '\\' : '') + savedName;
+      }
+      if (state.entries.length) {
+        const extra = targetDir ? '\n该布局来自另一个目录，工作台将切换到：' + targetDir : '';
+        if (!window.confirm('载入布局会清空当前装配台上的零件，继续吗？' + extra)) return;
+      }
+      if (targetDir) {
+        let res = await fetch('/api/set-dir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: targetDir }) });
+        let switchedTo = targetDir;
+        if (!res.ok && savedName) {
+          // 布局被移动到其他路径时，退回到“同级目录 + baseName”再试一次
+          const parent = String(targetDir).replace(/[\\/][^\\/]+[\\/]?$/, '');
+          const alt = (parent ? parent + '\\' : '') + savedName;
+          if (normDir(alt) !== normDir(targetDir)) {
+            res = await fetch('/api/set-dir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: alt }) });
+            switchedTo = alt;
+          }
+        }
+        if (!res.ok) throw new Error('找不到布局所在的目录：' + switchedTo + '（' + await readError(res) + '）。请先在预览台切到该目录后再载入布局。');
+        await refreshScan();
+        showToast('已切换到布局目录：' + switchedTo, 3500);
+      }
+      clearAll(true);
+      const files = data.parts.map((p) => ({
+        rel: p.rel, name: p.name || String(p.rel || '').split('/').pop(), kind: 'part',
+        layout: { position: p.position, quaternion: p.quaternion, visible: p.visible !== false },
+      })).filter((f) => f.rel);
+      if (!files.length) throw new Error('布局里没有零件');
+      await addFiles(files);
+      showToast('已载入布局：' + files.length + ' 个零件（缺失或加密的文件会跳过）', 4500);
+    } catch (err) {
+      showToast('载入布局失败：' + (err.message || err), 6000);
+    }
+  });
+
+  // ------------------------------------------------------------------ keyboard
+  document.addEventListener('keydown', (ev) => {
+    if (window.__demo && window.__demo.isActive && window.__demo.isActive()) return;
+    const t = ev.target;
+    const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    if (ev.key === 'Escape') {
+      if (!$('pickerModal').classList.contains('hidden')) { closePicker(); return; }
+      if (!typing) deselect();
+      return;
+    }
+    if (typing) return;
+    if (ev.key === 'w' || ev.key === 'W') { setMode('translate'); return; }
+    if (ev.key === 'e' || ev.key === 'E') { setMode('rotate'); return; }
+    if (ev.key === 'Delete' || ev.key === 'Backspace') {
+      const e = getSelected();
+      if (e) { ev.preventDefault(); removeEntry(e); }
+    }
+  });
+
+  // ------------------------------------------------------------------ boot
+  async function boot() {
+    renderPartList();
+    renderProps();
+    try {
+      const res = await fetch('/api/status', { cache: 'no-store' });
+      if (res.ok) {
+        const st = await res.json();
+        setDirLabel(st.base || '');
+      }
+    } catch (_) {}
+    showStatus('装配工作台已就绪：点「添加零件」多选模型；选中后拖动箭头/圆环进行装配。', false, 7000);
+  }
+  boot();
+
+  // 调试 / 自动化测试接口（不影响正常使用）
+  window.__assembly = {
+    state,
+    addFiles,
+    addRel: async (rel, name) => { await addFiles([{ rel, name: name || rel.split('/').pop(), kind: 'part' }]); return state.entries[state.entries.length - 1] || null; },
+    select: (id) => selectEntry(id),
+    deselect,
+    remove: (id) => { const e = state.entries.find((x) => x.id === id); if (e) removeEntry(e); },
+    exportGlb: (name) => exportAssembly('glb', name),
+    exportStl: (name) => exportAssembly('stl', name),
+    exportStep: (name) => exportAssembly('step', name),
+    fitAll, focusSelected,
+    setMode, applySnap,
+    snapshot: () => state.entries.map((e) => ({
+      id: e.id, name: e.name, rel: e.rel, tris: e.tris, source: e.source,
+      position: e.root.position.toArray(), rotation: [e.root.rotation.x, e.root.rotation.y, e.root.rotation.z],
+      center: e.center ? e.center.toArray() : null,
+      visible: e.visible,
+    })),
+    ctx: {
+      THREE, scene, camera, renderer, viewport, orbit, transform, selBox, grid, axes,
+      keyLight, fillLight, rimLight,
+      clearAll: (skipConfirm) => clearAll(skipConfirm !== false),
+      refreshScan, fitAll, deselect, resizeRenderer,
+      renderPartList: () => renderPartList(),
+      showExportResult, showToast, showStatus,
+    },
+  };
+})();
+</script>
+<script src="/demo.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+diff --git a/sld2glb.py b/sld2glb.py
+index 24dfe3f..628ce75 100644
+--- a/sld2glb.py
++++ b/sld2glb.py
+@@ -226,6 +226,12 @@ def gltfpack_bin() -> list[str]:
+         return [env]
+     local = HERE / "node_modules" / ".bin" / "gltfpack"
+     if local.exists():
++        if os.name == "nt":
++            # Windows cannot CreateProcess the POSIX shim in node_modules/.bin;
++            # run the package's node CLI directly instead.
++            cli = HERE / "node_modules" / "gltfpack" / "cli.js"
++            if cli.exists():
++                return [shutil.which("node") or "node", str(cli)]
+         return [str(local)]
+     raise RuntimeError("gltfpack not found: run `npm ci` in the sld2step folder (see README)")
+ 

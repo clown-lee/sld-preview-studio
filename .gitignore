@@ -1,0 +1,32 @@
+# runtime outputs and caches
+sld-preview/_cache/
+sld-preview/_装配输出/
+.sld-preview-tmp/
+*.mp4
+*.webm
+
+# local models / reference videos / test captures
+*.SLDPRT
+*.SLDASM
+*.SLDDRW
+*.step
+*.stp
+*.glb
+*.stl
+*.png
+*.jpg
+*.jpeg
+!docs/**/*.svg
+
+# third-party / local environments (install separately, see docs/SETUP.md)
+tools/
+.venv/
+venv*/
+node_modules/
+__pycache__/
+*.pyc
+
+# local test scripts and logs
+_*.mjs
+_*.js
+_tmp/
